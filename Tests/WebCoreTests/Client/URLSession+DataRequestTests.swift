@@ -31,8 +31,6 @@ import Testing
 
 @Suite("URLSession data request extensions")
 struct URLSessionDataRequestTests {
-   // MARK: - Test
-
    @Test("Returns response using common function")
    func useCommonFunction() async throws {
       let session = makeSession(protocolClass: WebTestsURLProtocol.self)

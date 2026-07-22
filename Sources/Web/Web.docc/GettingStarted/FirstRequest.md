@@ -50,7 +50,7 @@ If you use `JSONDecoder` or any other converter for each request, you can simpli
 description by declaring request protocol in your app.
 
 ```swift
-protocol MyAppRequest: Request where SuccessObject: Decodable {
+protocol MyAppRequest<SuccessObject>: Request where SuccessObject: Decodable, ErrorObject == APIError {
    var decoder: JSONDecoder { get }
 }
 
@@ -60,11 +60,11 @@ extension MyAppRequest {
    }
 
    var successObjectResponseConverter: any ResponseConverter<SuccessObject> {
-      JSONDecoderResponseConverter(decoder: JSONDecoder())
+      JSONDecoderResponseConverter(decoder: decoder)
    }
    
    var errorObjectResponseConverter: any ResponseConverter<APIError> {
-      JSONDecoderResponseConverter()
+      JSONDecoderResponseConverter(decoder: decoder)
    }
 }
 ```
@@ -72,9 +72,7 @@ extension MyAppRequest {
 Then `SomeObjectRequest` can be described as following:
 
 ```swift
-struct SomeObjectRequest: MyAppRequest {
-   typealias SuccessObject = SomeObject
-
+struct SomeObjectRequest: MyAppRequest<SomeObject> {
    let id: String
    
    func toURLRequest(with baseURL: URL?) throws -> URLRequest {
