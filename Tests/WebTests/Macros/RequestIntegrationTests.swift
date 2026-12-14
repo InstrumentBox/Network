@@ -145,6 +145,49 @@ struct RequestIntegrationTests {
       #expect(result == bytes)
    }
 
+   @Test("Omits a nil body and preserves explicitly supplied headers")
+   func omitOptionalBody() throws {
+      let update = UpdateTitle(contentType: "text/markdown", title: nil)
+      let request = try update.toURLRequest(with: baseURL)
+      #expect(request.httpBody == nil)
+      #expect(request.value(forHTTPHeaderField: "Content-Type") == "text/markdown")
+      #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
+   }
+
+   @Test("Encodes optional strings as plain text, including empty strings", arguments: [
+      "Café", ""
+   ])
+   func convertOptionalString(_ title: String) throws {
+      let update = UpdateTitle(contentType: nil, title: title)
+      let request = try update.toURLRequest(with: baseURL)
+      #expect(request.httpBody == Data(title.utf8))
+      #expect(request.value(forHTTPHeaderField: "Content-Type") == "text/plain")
+   }
+
+   @Test("Encodes an optional JSON body only when a value is present")
+   func convertOptionalJSON() throws {
+      let empty = try OptionalUpload(payload: nil).toURLRequest(with: baseURL)
+      #expect(empty.httpBody == nil)
+      #expect(empty.value(forHTTPHeaderField: "Content-Type") == nil)
+
+      let upload = OptionalUpload(payload: Envelope(value: 42))
+      let request = try upload.toURLRequest(with: baseURL)
+      #expect(request.httpBody == Data(#"{"value":42}"#.utf8))
+      #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
+   }
+
+   @Test("Passes the unwrapped body to a custom converter")
+   func convertOptionalData() throws {
+      let empty = try OptionalBinaryUpload(bytes: nil).toURLRequest(with: baseURL)
+      #expect(empty.httpBody == nil)
+      #expect(empty.value(forHTTPHeaderField: "Content-Type") == nil)
+
+      let bytes = Data([0x00, 0xFF])
+      let request = try OptionalBinaryUpload(bytes: bytes).toURLRequest(with: baseURL)
+      #expect(request.httpBody == bytes)
+      #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/octet-stream")
+   }
+
    @Test("Decodes optional JSON responses", arguments: [
       ("null", nil),
       (#""title""#, "title")
@@ -260,6 +303,26 @@ private struct Envelope<Value: Encodable & Sendable>: Encodable, Sendable {
 @POST<Foundation::Data, RequestError>("upload")
 private struct Upload {
    @Body let payload: Envelope<Int>
+}
+
+@POST<Void, RequestError>("upload")
+private struct OptionalUpload {
+   @Body let payload: Swift::Optional<Envelope<Int>>
+}
+
+@PATCH<Void, RequestError>("title")
+@Headers(["Accept": "application/json"])
+private struct UpdateTitle {
+   @Header("Content-Type") let contentType: String?
+   @Body let title: String?
+}
+
+// The generated optional binding must not shadow the converter.
+private let body = DataBodyConverter(contentType: "application/octet-stream")
+
+@POST<Void, RequestError>("binary")
+private struct OptionalBinaryUpload {
+   @Body(body) let bytes: Data?
 }
 
 @GET<String?, RequestError>("title")

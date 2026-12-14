@@ -124,7 +124,7 @@ struct PropertyMacroTests {
       )
    }
 
-   @Test("Unwraps optional path and body types", arguments: ["Path", "Body"], [
+   @Test("Requires non-optional path parameters", arguments: [
       ("let", "Int?"),
       ("var", "Int?"),
       ("let", "Int!"),
@@ -132,23 +132,22 @@ struct PropertyMacroTests {
       ("let", "Swift::Optional<Int>"),
       ("let", "Swift.Optional<Int>")
    ])
-   func makeNonOptional(name: String, property: (String, String)) {
-      let (keyword, type) = property
+   func makeNonOptional(keyword: String, type: String) {
       let declaration = "\(keyword) value: \(type) // Required"
       assertMacroExpansion(
-         "@\(name)\n\(declaration)",
+         "@Path\n\(declaration)",
          expandedSource: declaration,
          diagnostics: [
             DiagnosticSpec(
                id: .init(domain: "WebMacros", id: "nonOptional"),
-               message: "@\(name) requires a non-optional type",
+               message: "@Path requires a non-optional type",
                line: 2,
                column: 12,
                fixIts: [FixItSpec(message: "Make the type non-optional")]
             )
          ],
          macros: propertyMacros,
-         fixedSource: "@\(name)\n\(keyword) value: Int // Required"
+         fixedSource: "@Path\n\(keyword) value: Int // Required"
       )
    }
 

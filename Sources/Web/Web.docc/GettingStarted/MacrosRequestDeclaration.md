@@ -122,7 +122,7 @@ request type to skip the authorizer for a public endpoint.
 
 ## Send a Request with a Body
 
-Mark at most one non-optional instance property with `@Body`. Declare its type so the macro
+Mark at most one instance property with `@Body`. Declare its type so the macro
 can select `StringBodyConverter` for `String` or `JSONEncoderBodyConverter` for other
 `Encodable` types.
 
@@ -134,14 +134,30 @@ struct CreateArticleRequest {
 }
 ```
 
-Alternatively, pass a converter to `@Body`. Its input type must match the property type.
-For example, send the bytes of a file directly with a specific content type.
+If the endpoint also accepts requests without a body, write the optional type explicitly
+as `T?` or `Optional<T>`. The macro can't see an optional hidden behind a type alias.
+For example, an export can use the server's defaults or include a list of article IDs.
+
+```swift
+@POST<Void, APIError>("articles/export")
+struct ExportArticlesRequest {
+   @Body
+   let articleIDs: [Int]?
+}
+```
+
+With `articleIDs: nil`, the request has no body. The macro skips the converter, so it adds
+no `Content-Type` header. Any headers you set with `@Header` or `@Headers` stay in place.
+With `articleIDs: []`, the request sends the JSON array `[]` with `Content-Type: application/json`.
+
+You can also pass a converter to `@Body`. For an optional property, the converter receives
+the unwrapped value. Here, `DataBodyConverter` accepts `Data` even though `file` is optional.
 
 ```swift
 @POST<Void, APIError>("files")
 struct UploadFileRequest {
    @Body(DataBodyConverter(contentType: "application/octet-stream"))
-   let file: Foundation::Data
+   let file: Foundation::Data?
 }
 ```
 

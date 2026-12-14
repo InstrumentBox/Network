@@ -59,7 +59,7 @@ enum ParameterKind: String {
       let type = binding.typeAnnotation?.type
       let hasValue = binding.accessorBlock != nil || binding.initializer != nil
       switch self {
-         case .path, .body:
+         case .path:
             if let type, type.optionalWrappedType != nil {
                return Diagnostic(
                   node: type,
@@ -82,6 +82,8 @@ enum ParameterKind: String {
                   fixIt: MacroFix.useString(type)
                )
             }
+         case .body:
+            break
       }
       return nil
    }

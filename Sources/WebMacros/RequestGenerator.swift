@@ -51,7 +51,6 @@ struct RequestGenerator {
       let path = names.path
       let url = names.url
       let query = names.query
-      let headers = names.headers
 
       return try FunctionDeclSyntax(
          """
@@ -66,29 +65,48 @@ struct RequestGenerator {
             "let \(url) = try Foundation::URL(path: \(path), baseURL: \(base), query: \(query))"
          )
          try dictionary(.headers, names: names)
+         try requestStatements(names: names)
+      }
+   }
 
-         if let body = request.body {
-            StmtSyntax(
-               """
-               return try Foundation::URLRequest(
-                  url: \(url),
-                  method: Web::Method(\(literal: request.method)),
-                  headers: \(headers),
-                  body: self.\(body.property),
-                  converter: \(bodyConverter(for: body))
-               )
-               """
+   private func requestStatements(names: LocalNames) throws -> CodeBlockItemListSyntax {
+      let withoutBody = StmtSyntax(
+         """
+         return Foundation::URLRequest(
+            url: \(names.url),
+            method: Web::Method(\(literal: request.method)),
+            headers: \(names.headers)
+         )
+         """
+      )
+      guard let body = request.body else {
+         return CodeBlockItemListSyntax { withoutBody }
+      }
+
+      func withBody(_ value: ExprSyntax, as type: TypeSyntax?) -> StmtSyntax {
+         let converter = body.attribute.firstArgument?.trimmed ?? bodyConverter(for: type)
+         return StmtSyntax(
+            """
+            return try Foundation::URLRequest(
+               url: \(names.url),
+               method: Web::Method(\(literal: request.method)),
+               headers: \(names.headers),
+               body: \(value),
+               converter: \(converter)
             )
+            """
+         )
+      }
+
+      let property = ExprSyntax("self.\(body.property)")
+      return try CodeBlockItemListSyntax {
+         if let wrapped = body.type?.optionalWrappedType {
+            try IfExprSyntax("if let \(names.body) = \(property)") {
+               withBody("\(names.body)", as: wrapped)
+            }
+            withoutBody
          } else {
-            StmtSyntax(
-               """
-               return Foundation::URLRequest(
-                  url: \(url),
-                  method: Web::Method(\(literal: request.method)),
-                  headers: \(headers)
-               )
-               """
-            )
+            withBody(property, as: body.type)
          }
       }
    }
@@ -141,9 +159,8 @@ struct RequestGenerator {
       }
    }
 
-   private func bodyConverter(for body: RequestParameter) -> ExprSyntax {
-      if let converter = body.attribute.firstArgument { return converter.trimmed }
-      if let type = body.type, !type.isString {
+   private func bodyConverter(for type: TypeSyntax?) -> ExprSyntax {
+      if let type, !type.isString {
          return "Web::JSONEncoderBodyConverter<\(type)>()"
       }
       return "Web::StringBodyConverter()"
@@ -249,6 +266,7 @@ private struct LocalNames {
    let query: TokenSyntax
    let url: TokenSyntax
    let headers: TokenSyntax
+   let body: TokenSyntax
 
    init(request: RequestDescription, context: some MacroExpansionContext) {
       let fields = request.query + request.headers
@@ -266,5 +284,6 @@ private struct LocalNames {
       query = local("query")
       url = local("url")
       headers = local("headers")
+      body = local("body")
    }
 }

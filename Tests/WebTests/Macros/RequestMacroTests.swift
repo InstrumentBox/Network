@@ -120,6 +120,67 @@ struct RequestMacroTests {
       )
    }
 
+   @Test("Chooses a converter for the wrapped type and skips it for nil", arguments: [
+      ("@Body", "String?", "Web::StringBodyConverter()"),
+      ("@Body", "Swift::Optional<Swift::String>", "Web::StringBodyConverter()"),
+      ("@Body", "Optional<[Item]>", "Web::JSONEncoderBodyConverter<[Item]>()"),
+      ("@Body", "Page<Item>?", "Web::JSONEncoderBodyConverter<Page<Item>>()"),
+      ("@Body", "Item!", "Web::JSONEncoderBodyConverter<Item>()"),
+      ("@Body(makeConverter())", "Item?", "makeConverter()")
+   ])
+   func optionalBody(attribute: String, type: String, converter: String) {
+      var macros = requestMacros
+      macros["Body"] = BodyMacro.self
+      assertMacroExpansion(
+         """
+         @POST<Void, APIError>("items")
+         struct Upload {
+            \(attribute) let payload: \(type)
+         }
+         """,
+         expandedSource: """
+         struct Upload {
+            let payload: \(type)
+         }
+
+         extension Upload: Web::Request {
+            typealias SuccessObject = Void
+            typealias ErrorObject = APIError
+            var successObjectResponseConverter: any Web::ResponseConverter<Void> {
+               Web::EmptyResponseConverter()
+            }
+            var errorObjectResponseConverter: any Web::ResponseConverter<APIError> {
+               Web::JSONDecoderResponseConverter()
+            }
+            func toURLRequest(
+               with baseURL: Foundation::URL?
+            ) throws -> Foundation::URLRequest {
+               let path: String = "items"
+               let query: [String: any Sendable] = [:]
+               let url = try Foundation::URL(path: path, baseURL: baseURL, query: query)
+               let headers: [String: String] = [:]
+               if let body = self.payload {
+                  return try Foundation::URLRequest(
+                     url: url,
+                     method: Web::Method("POST"),
+                     headers: headers,
+                     body: body,
+                     converter: \(converter)
+                  )
+               }
+               return Foundation::URLRequest(
+                  url: url,
+                  method: Web::Method("POST"),
+                  headers: headers
+               )
+            }
+         }
+         """,
+         macros: macros,
+         indentationWidth: .spaces(3)
+      )
+   }
+
    @Test("Generates code for all parameter macros together")
    func allParameters() {
       var macros = requestMacros
