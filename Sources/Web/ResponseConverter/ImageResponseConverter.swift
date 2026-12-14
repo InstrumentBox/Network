@@ -27,7 +27,6 @@
 import UIKit
 
 /// An error that is thrown when `ImageResponseConverter` failed.
-@available(iOS 13.0, tvOS 13.0, macCatalyst 13.1, watchOS 6.0, *)
 public enum ImageResponseConverterError: Error {
    /// Thrown if response body can't be converted to an image.
    case cannotConvertToImage
@@ -35,7 +34,6 @@ public enum ImageResponseConverterError: Error {
 
 /// A response converter that takes response body and converts it to an image.
 /// - Note: This converter is only available on platforms that support `UIKit`.
-@available(iOS 13.0, tvOS 13.0, macCatalyst 13.1, watchOS 6.0, *)
 public struct ImageResponseConverter: ResponseConverter {
    private let scale: CGFloat
 

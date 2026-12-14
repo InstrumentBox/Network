@@ -27,7 +27,6 @@
 import UIKit
 
 /// An error that is thrown when `PNGImageBodyConverter` is failed.
-@available(iOS 13.0, tvOS 13.0, macCatalyst 13.1, watchOS 6.0, *)
 public enum PNGImageBodyConverterError: Error {
    /// Thrown when can't convert image to data.
    case cannotConvertToData(UIImage)
@@ -37,7 +36,6 @@ public enum PNGImageBodyConverterError: Error {
 /// result is *image/png*.
 ///
 /// - Note: This converter is only available on platforms that support `UIKit`.
-@available(iOS 13.0, tvOS 13.0, macCatalyst 13.1, watchOS 6.0, *)
 public struct PNGImageBodyConverter: BodyConverter {
    // MARK: - Init
 

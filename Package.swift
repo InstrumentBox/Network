@@ -1,4 +1,4 @@
-// swift-tools-version:6.0
+// swift-tools-version:6.3
 
 //
 //  Package.swift
@@ -30,11 +30,11 @@ import PackageDescription
 let package = Package(
    name: "Network",
    platforms: [
-      .iOS(.v14),
-      .macOS(.v11),
-      .macCatalyst(.v14),
-      .tvOS(.v14),
-      .watchOS(.v7),
+      .iOS(.v15),
+      .macOS(.v12),
+      .macCatalyst(.v15),
+      .tvOS(.v15),
+      .watchOS(.v8),
       .visionOS(.v1)
    ],
    products: [
@@ -43,7 +43,7 @@ let package = Package(
       .library(name: "WebStub", targets: ["WebStub"])
    ],
    dependencies: [
-      .package(url: "https://github.com/apple/swift-syntax.git", from: "600.0.0")
+      .package(url: "https://github.com/swiftlang/swift-syntax", from: "604.0.0")
    ],
    targets: [
       .target(name: "Web", dependencies: ["WebMacros"]),

@@ -68,7 +68,7 @@ struct RequestMacroTests {
              func toURLRequest(with baseURL: URL?) throws -> URLRequest {
                  let method = Method("\(method)")
                  let path = "path/to/resource"
-                 let query: [String: Any] = [:]
+                 let query: [String: any Sendable] = [:]
                  let url = try URL(path: path, baseURL: baseURL, query: query)
                  let headers: [String: String] = [:]
                  let request = URLRequest(url: url, method: method, headers: headers)
@@ -113,7 +113,7 @@ struct RequestMacroTests {
              func toURLRequest(with baseURL: URL?) throws -> URLRequest {
                  let method = Method("GET")
                  let path = "path/to/some/object"
-                 let query: [String: Any] = [:]
+                 let query: [String: any Sendable] = [:]
                  let url = try URL(path: path, baseURL: baseURL, query: query)
                  let headers: [String: String] = [:]
                  let request = URLRequest(url: url, method: method, headers: headers)
@@ -160,7 +160,7 @@ struct RequestMacroTests {
              func toURLRequest(with baseURL: URL?) throws -> URLRequest {
                  let method = Method("POST")
                  let path = "path/\\(to)/some/\\(r)"
-                 let query: [String: Any] = [:]
+                 let query: [String: any Sendable] = [:]
                  let url = try URL(path: path, baseURL: baseURL, query: query)
                  let headers: [String: String] = [:]
                  let request = URLRequest(url: url, method: method, headers: headers)
@@ -288,7 +288,7 @@ struct RequestMacroTests {
              func toURLRequest(with baseURL: URL?) throws -> URLRequest {
                  let method = Method("POST")
                  let path = "path/to/resource"
-                 var query: [String: Any] = [:]
+                 var query: [String: any Sendable] = [:]
                  query["firstItem"] = firstItem
                  if let secondItem {
                      query["second_item"] = secondItem
@@ -383,7 +383,7 @@ struct RequestMacroTests {
              func toURLRequest(with baseURL: URL?) throws -> URLRequest {
                  let method = Method("POST")
                  let path = "path/to/resource"
-                 let query: [String: Any] = [:]
+                 let query: [String: any Sendable] = [:]
                  let url = try URL(path: path, baseURL: baseURL, query: query)
                  var headers: [String: String] = [
                      "first_header": "first_header_value",
@@ -467,7 +467,7 @@ struct RequestMacroTests {
              func toURLRequest(with baseURL: URL?) throws -> URLRequest {
                  let method = Method("POST")
                  let path = "path/to/resource"
-                 let query: [String: Any] = [:]
+                 let query: [String: any Sendable] = [:]
                  let url = try URL(path: path, baseURL: baseURL, query: query)
                  let headers: [String: String] = [:]
                  let body = object
@@ -518,7 +518,7 @@ struct RequestMacroTests {
              func toURLRequest(with baseURL: URL?) throws -> URLRequest {
                  let method = Method("POST")
                  let path = "path/to/resource"
-                 let query: [String: Any] = [:]
+                 let query: [String: any Sendable] = [:]
                  let url = try URL(path: path, baseURL: baseURL, query: query)
                  let headers: [String: String] = [:]
                  let body = object
@@ -627,7 +627,7 @@ struct RequestMacroTests {
              func toURLRequest(with baseURL: URL?) throws -> URLRequest {
                  let method = Method("GET")
                  let path = "path/to/resource"
-                 let query: [String: Any] = [:]
+                 let query: [String: any Sendable] = [:]
                  let url = try URL(path: path, baseURL: baseURL, query: query)
                  let headers: [String: String] = [:]
                  let request = URLRequest(url: url, method: method, headers: headers)
@@ -671,7 +671,7 @@ struct RequestMacroTests {
              func toURLRequest(with baseURL: URL?) throws -> URLRequest {
                  let method = Method("POST")
                  let path = "path/to/resource"
-                 let query: [String: Any] = [:]
+                 let query: [String: any Sendable] = [:]
                  let url = try URL(path: path, baseURL: baseURL, query: query)
                  let headers: [String: String] = [:]
                  let body = object
@@ -718,7 +718,7 @@ struct RequestMacroTests {
              \(expectedAccessModifier)func toURLRequest(with baseURL: URL?) throws -> URLRequest {
                  let method = Method("GET")
                  let path = "path/to/resource"
-                 let query: [String: Any] = [:]
+                 let query: [String: any Sendable] = [:]
                  let url = try URL(path: path, baseURL: baseURL, query: query)
                  let headers: [String: String] = [:]
                  let request = URLRequest(url: url, method: method, headers: headers)

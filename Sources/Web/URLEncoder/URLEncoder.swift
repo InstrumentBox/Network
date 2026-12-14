@@ -69,7 +69,7 @@ public final class URLEncoder: Sendable {
 
    // MARK: - Encoding
 
-   /// Encodes the a given dict of `[String: Any]` as a URL-encoded string.
+   /// Encodes a dictionary of type `[String: any Sendable]` as a URL-encoded string.
    ///
    /// - Parameters:
    ///   -  dict: A dictionary that will be encoded.

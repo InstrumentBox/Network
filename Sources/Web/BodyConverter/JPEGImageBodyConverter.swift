@@ -27,7 +27,6 @@
 import UIKit
 
 /// An error that is thrown when `JPEGImageBodyConverter` is failed.
-@available(iOS 13.0, tvOS 13.0, macCatalyst 13.1, watchOS 6.0, *)
 public enum JPEGImageBodyConverterError: Error {
    /// Thrown when can't convert image to data.
    case cannotConvertToData(UIImage)
@@ -37,7 +36,6 @@ public enum JPEGImageBodyConverterError: Error {
 /// result is *image/jpeg*.
 ///
 /// - Note: This converter is only available on platforms that support `UIKit`.
-@available(iOS 13.0, tvOS 13.0, macCatalyst 13.1, watchOS 6.0, *)
 public struct JPEGImageBodyConverter: BodyConverter {
    private let compressionQuality: CGFloat
 

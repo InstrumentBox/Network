@@ -17,7 +17,7 @@ This init is similar to `URL(string:relativeURL)` but throws error instead of re
 The second one is
 
 ```swift
-URL(path: String, baseURL: URL?, query: [String: Any], encoder: URLEncoder = URLEncoder()) throws
+URL(path: String, baseURL: URL?, query: [String: any Sendable], encoder: URLEncoder = URLEncoder()) throws
 ```
 
 It allows you to create `URL` with percent encoded query string. `URLEncoder`'s behavior can be 

@@ -22,7 +22,6 @@
 //  THE SOFTWARE.
 //
 
-@preconcurrency
 import Foundation
 
 /// A policy that uses pinned certificates to evaluate the server trust.

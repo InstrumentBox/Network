@@ -153,8 +153,8 @@ public struct RequestMacro: ExtensionMacro {
       guard
          let attributeName = attribute.attributeName.as(IdentifierTypeSyntax.self),
          let genericClause = attributeName.genericArgumentClause?.arguments,
-         let successObjectType = genericClause.first?.argument,
-         let errorObjectType = genericClause.last?.argument
+         case let .type(successObjectType)? = genericClause.first?.argument,
+         case let .type(errorObjectType)? = genericClause.last?.argument
       else {
          return nil
       }

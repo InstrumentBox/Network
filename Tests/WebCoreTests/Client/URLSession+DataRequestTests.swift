@@ -31,8 +31,8 @@ import Testing
 
 @Suite("URLSession data request extensions")
 struct URLSessionDataRequestTests {
-   @Test("Returns response using common function")
-   func useCommonFunction() async throws {
+   @Test("Returns the HTTP response")
+   func httpResponse() async throws {
       let session = makeSession(protocolClass: WebTestsURLProtocol.self)
       let request = try makeURLRequest()
       let response = try await session.data(for: request)
@@ -42,57 +42,25 @@ struct URLSessionDataRequestTests {
       #expect(response.body == Data([0x01, 0x02, 0x03]))
    }
 
-   @Test("Returns response using new API")
-   @available(iOS 15.0, macOS 12.0, macCatalyst 15.0, tvOS 15.0, watchOS 8.0, *)
-   func useNewAPI() async throws {
-      let session = makeSession(protocolClass: WebTestsURLProtocol.self)
-      let request = try makeURLRequest()
-      let response = try await session.newData(for: request)
-      #expect(response.request == request)
-      #expect(response.statusCode == 200)
-      #expect(response.headers == ["Content-Type": "application/octet-stream; charset=utf8"])
-      #expect(response.body == Data([0x01, 0x02, 0x03]))
-   }
-
-   @Test("Returns response using prev API", .disabled("unexpectedly not responding"))
-   func usePrevAPI() async throws {
-      let session = makeSession(protocolClass: WebTestsURLProtocol.self)
-      let request = try makeURLRequest()
-      let response = try await session.prevData(for: request)
-      #expect(response.request == request)
-      #expect(response.statusCode == 200)
-      #expect(response.headers == ["Content-Type": "application/octet-stream; charset=utf8"])
-      #expect(response.body == Data([0x01, 0x02, 0x03]))
-   }
-
-   @Test("Throws bad server response error using new API")
-   @available(iOS 15.0, macOS 12.0, macCatalyst 15.0, tvOS 15.0, watchOS 8.0, *)
-   func badServerResponseUsingNewAPI() async throws {
+   @Test("Throws a bad server response error for a non-HTTP response")
+   func nonHTTPResponse() async throws {
       let session = makeSession(protocolClass: NotHTTPResponseWebTestsURLProtocol.self)
       let request = try makeURLRequest()
 
       await #expect(throws: URLError(.badServerResponse)) {
-         _ = try await session.newData(for: request)
+         _ = try await session.data(for: request)
       }
    }
 
-   @Test("Throws bad server response error using prev API", .disabled("unexpectedly not responding"))
-   func badServerResponseUsingPrevAPI() async throws {
-      let session = makeSession(protocolClass: NotHTTPResponseWebTestsURLProtocol.self)
+   @Test("Propagates the URL session error")
+   func urlSessionError() async throws {
+      let session = makeSession(protocolClass: ErrorWebTestsURLProtocol.self)
       let request = try makeURLRequest()
 
-      await #expect(throws: URLError(.badServerResponse)) {
-         _ = try await session.prevData(for: request)
-      }
-   }
-
-   @Test("Throws URL system error using prev API", .disabled("unexpectedly not responding"))
-   func urlSystemErrorUsingPrevAPI() async throws {
-      let session = makeSession(protocolClass: NotHTTPResponseWebTestsURLProtocol.self)
-      let request = try makeURLRequest()
-
-      await #expect(throws: URLError(.cancelled)) {
-         _ = try await session.prevData(for: request)
+      await #expect {
+         _ = try await session.data(for: request)
+      } throws: { error in
+         (error as? URLError)?.code == .cancelled
       }
    }
 }

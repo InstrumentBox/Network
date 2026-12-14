@@ -27,16 +27,7 @@ import Web
 
 extension URLSession {
    func data(for request: URLRequest) async throws -> Response {
-      if #available(iOS 15.0, macOS 12.0, macCatalyst 15.0, tvOS 15.0, watchOS 8.0, *) {
-         return try await newData(for: request)
-      } else {
-         return try await prevData(for: request)
-      }
-   }
-
-   @available(iOS 15.0, macOS 12.0, macCatalyst 15.0, tvOS 15.0, watchOS 8.0, *)
-   func newData(for request: URLRequest) async throws -> Response {
-      let (body, urlResponse) = try await data(for: request)
+      let (body, urlResponse) = try await data(for: request, delegate: nil)
       guard let httpURLResponse = urlResponse as? HTTPURLResponse else {
          throw URLError(.badServerResponse)
       }
@@ -47,30 +38,5 @@ extension URLSession {
          headers: httpURLResponse.allHeaderFields as? [String: String] ?? [:],
          body: body
       )
-   }
-
-   func prevData(for request: URLRequest) async throws -> Response {
-      try await withUnsafeThrowingContinuation { continuation in
-         dataTask(with: request) { body, urlResponse, error in
-            if let error {
-               continuation.resume(throwing: error)
-               return
-            }
-
-            guard let httpURLResponse = urlResponse as? HTTPURLResponse, let body else {
-               let error = URLError(.badServerResponse)
-               continuation.resume(throwing: error)
-               return
-            }
-
-            let response = Response(
-               request: request,
-               statusCode: httpURLResponse.statusCode,
-               headers: httpURLResponse.allHeaderFields as? [String: String] ?? [:],
-               body: body
-            )
-            continuation.resume(returning: response)
-         }
-      }
    }
 }

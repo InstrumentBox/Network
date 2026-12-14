@@ -26,14 +26,7 @@ import Foundation
 
 extension SecTrust {
    var certificates: [SecCertificate] {
-      if #available(iOS 15.0, macOS 12.0, macCatalyst 15.0, tvOS 15.0, watchOS 8.0, *) {
-         return (SecTrustCopyCertificateChain(self) as? [SecCertificate]) ?? []
-      } else {
-         let count = SecTrustGetCertificateCount(self)
-         return (0..<count).compactMap { idx in
-            SecTrustGetCertificateAtIndex(self, idx)
-         }
-      }
+      SecTrustCopyCertificateChain(self) as? [SecCertificate] ?? []
    }
 }
 

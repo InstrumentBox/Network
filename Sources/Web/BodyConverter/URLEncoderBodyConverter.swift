@@ -24,9 +24,8 @@
 
 import Foundation
 
-/// A body converter that takes a dictionary of [String: Any] and uses `URLEncoder` to convert
-/// dictionary to a string, then convert string to a body data by using `StringBodyConverter`. The
-/// MIME type of a result is *application/x-www-form-urlencoded*.
+/// Converts a `[String: any Sendable]` dictionary to form data using `URLEncoder` and
+/// `StringBodyConverter`. The resulting MIME type is *application/x-www-form-urlencoded*.
 public struct URLEncoderBodyConverter: BodyConverter {
    private let encoder: URLEncoder
    private let encoding: String.Encoding
