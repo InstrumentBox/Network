@@ -4,9 +4,9 @@ Choose a body converter that produces the bytes and media type your server expec
 
 ## Send JSON
 
-A ``BodyConverter`` encodes a Swift value as `Data` and supplies the request's `Content-Type`
-header. When you pass a body and converter to `URLRequest`, the initializer adds that header
-for you. Leave it out of the `headers` dictionary to avoid sending it twice.
+A ``BodyConverter`` encodes a Swift value as `Data` and supplies the default `Content-Type`.
+If you set this header yourself, the request uses your value. The converter still encodes
+the body, so choose a media type that matches the encoded bytes.
 
 Suppose your API expects a field named `display_name`. Configure a `JSONEncoder` to convert
 the Swift property name `displayName` to snake case.

@@ -84,8 +84,8 @@ let search = URLRequest(
 )
 ```
 
-To send a body, pass a value and a converter. The converter encodes the body and supplies
-the `Content-Type` header. Leave that header out of the dictionary to avoid adding it twice.
+To send a body, pass a value and a converter. The initializer uses the converter's
+`Content-Type` unless you set it in `headers`. Header names are case-insensitive.
 
 ```swift
 let update = try URLRequest(

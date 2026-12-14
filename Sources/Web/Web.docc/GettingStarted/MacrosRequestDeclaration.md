@@ -134,6 +134,9 @@ struct CreateArticleRequest {
 }
 ```
 
+If you set `Content-Type` with `@Header` or `@Headers`, your value takes precedence over the
+converter's default, regardless of how you capitalize the header name.
+
 If the endpoint also accepts requests without a body, write the optional type explicitly
 as `T?` or `Optional<T>`. The macro can't see an optional hidden behind a type alias.
 For example, an export can use the server's defaults or include a list of article IDs.

@@ -26,7 +26,7 @@ import Foundation
 
 /// Encodes a value as an HTTP request body and supplies its media type.
 ///
-/// A request uses the same converter for the body bytes and the `Content-Type` header.
+/// The request uses the converter's media type unless you supply a `Content-Type` header.
 /// See <doc:ConvertBody> for examples.
 public protocol BodyConverter<Body>: Sendable {
    /// The type of value this converter accepts.

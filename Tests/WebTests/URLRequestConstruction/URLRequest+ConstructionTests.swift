@@ -64,4 +64,21 @@ struct URLRequestConstructionTests {
       #expect(request.allHTTPHeaderFields == ["Content-Type": "application/octet-stream"])
       #expect(request.httpBody == Data([0x1, 0x2, 0x3]))
    }
+
+   @Test("Preserves an explicit Content-Type regardless of case", arguments: [
+      ("Content-Type", "text/plain"),
+      ("content-type", "text/markdown"),
+      ("CoNtEnT-TyPe", "text/plain; charset=utf-8")
+   ])
+   func explicitContentType(name: String, value: String) throws {
+      let request = try URLRequest(
+         url: url,
+         method: .post,
+         headers: [name: value],
+         body: "Hello",
+         converter: StringBodyConverter()
+      )
+      #expect(request.value(forHTTPHeaderField: "Content-Type") == value)
+      #expect(request.httpBody == Data("Hello".utf8))
+   }
 }

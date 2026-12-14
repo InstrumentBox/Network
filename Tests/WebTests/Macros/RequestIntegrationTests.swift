@@ -154,6 +154,23 @@ struct RequestIntegrationTests {
       #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
    }
 
+   @Test("Uses the Content-Type from @Header when the optional body has a value")
+   func explicitContentType() throws {
+      let update = UpdateTitle(contentType: "text/markdown", title: "**Title**")
+      let request = try update.toURLRequest(with: baseURL)
+      #expect(request.value(forHTTPHeaderField: "Content-Type") == "text/markdown")
+      #expect(request.httpBody == Data("**Title**".utf8))
+   }
+
+   @Test("Uses the Content-Type from @Headers when encoding JSON")
+   func sharedContentType() throws {
+      let patch = MergePatch(payload: Envelope(value: 42))
+      let request = try patch.toURLRequest(with: baseURL)
+      let contentType = request.value(forHTTPHeaderField: "Content-Type")
+      #expect(contentType == "application/merge-patch+json")
+      #expect(request.httpBody == Data(#"{"value":42}"#.utf8))
+   }
+
    @Test("Encodes optional strings as plain text, including empty strings", arguments: [
       "Café", ""
    ])
@@ -315,6 +332,12 @@ private struct OptionalUpload {
 private struct UpdateTitle {
    @Header("Content-Type") let contentType: String?
    @Body let title: String?
+}
+
+@PATCH<Void, RequestError>("items/42")
+@Headers(["content-type": "application/merge-patch+json"])
+private struct MergePatch {
+   @Body let payload: Envelope<Int>
 }
 
 // The generated optional binding must not shadow the converter.

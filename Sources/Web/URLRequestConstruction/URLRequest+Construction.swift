@@ -44,15 +44,15 @@ extension URLRequest {
 
    /// Creates an HTTP request with an encoded body.
    ///
-   /// The initializer adds the converter's `Content-Type` to any headers you supply. Omit
-   /// that field from `headers` to avoid sending multiple values.
+   /// The converter encodes the body. Its media type is used only if `headers` doesn't
+   /// already include `Content-Type`. Header names are case-insensitive.
    ///
    /// - Parameters:
    ///   - url: The destination URL.
    ///   - method: The HTTP method to use.
    ///   - headers: The header fields to add to the request.
    ///   - body: The value to encode.
-   ///   - converter: The converter that encodes the body and supplies its media type.
+   ///   - converter: The converter that encodes the body and supplies the default media type.
    /// - Throws: Any error the converter throws while encoding the body.
    public init<Body: Sendable>(
       url: URL,
@@ -64,6 +64,8 @@ extension URLRequest {
       self.init(url: url, method: method, headers: headers)
 
       httpBody = try converter.convert(body)
-      addValue(converter.contentType, forHTTPHeaderField: "Content-Type")
+      if value(forHTTPHeaderField: "Content-Type") == nil {
+         setValue(converter.contentType, forHTTPHeaderField: "Content-Type")
+      }
    }
 }

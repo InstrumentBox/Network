@@ -38,9 +38,10 @@ func uploadPhoto(_ jpeg: Data, caption: String, to url: URL) throws -> URLReques
 }
 ```
 
-``MultipartBodyConverter`` generates a boundary, uses it to separate the parts and includes
-it in the request's `Content-Type` header. The default media type is `multipart/form-data`.
-The converter builds the entire body in memory.
+``MultipartBodyConverter`` builds the entire body in memory and generates a boundary to
+separate the parts. Let the converter supply the request's `Content-Type` header so the
+boundary in the header matches the one in the body. The default media type is
+`multipart/form-data`.
 
 If you use a request macro, declare the body as `[any BodyPart]` and annotate it with
 `@Body(MultipartBodyConverter())`.

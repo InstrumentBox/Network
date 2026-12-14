@@ -314,6 +314,7 @@ public macro Headers(_ headers: [String: String]) = #externalMacro(
 /// Mark at most one property and declare its type explicitly. The macro unwraps optional
 /// values and uses ``StringBodyConverter`` for `String` or ``JSONEncoderBodyConverter`` for
 /// other `Encodable` types. For `nil`, it omits the body and adds no `Content-Type` header.
+/// A `Content-Type` set with `@Header` or `@Headers` takes precedence over the converter's value.
 @attached(peer)
 public macro Body() = #externalMacro(module: "WebMacros", type: "BodyMacro")
 
@@ -321,6 +322,7 @@ public macro Body() = #externalMacro(module: "WebMacros", type: "BodyMacro")
 ///
 /// Declare an optional body as `T?` or `Optional<T>`. If the value is `nil`, the macro
 /// skips the converter and sends the request without a body, preserving any headers you set.
+/// For a non-nil value, the converter supplies `Content-Type` unless you set it yourself.
 ///
 /// - Parameters:
 ///   - converter: A converter that accepts the property's value. For `T?`, it receives a `T`.
