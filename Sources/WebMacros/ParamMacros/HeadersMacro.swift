@@ -31,19 +31,19 @@ public struct HeadersMacro: PeerMacro {
       providingPeersOf declaration: some DeclSyntaxProtocol,
       in context: some MacroExpansionContext
    ) throws -> [DeclSyntax] {
-      guard let attributeName = node.attributeName.as(IdentifierTypeSyntax.self) else {
-         context.diagnose(.unexpectedError(for: node))
+      if declaration.is(ClassDeclSyntax.self) || declaration.is(StructDeclSyntax.self) {
          return []
       }
 
-      let macroName = "\(attributeName.name)"
-      let diagnostics = Diagnostics(macroName: macroName)
-
-      guard declaration.is(ClassDeclSyntax.self) || declaration.is(StructDeclSyntax.self) else {
-         context.diagnose(diagnostics.classOrStructOnly(for: declaration))
+      if
+         let group = declaration.asProtocol(DeclGroupSyntax.self),
+         !group.requestAttributes.isEmpty
+      {
+         // The HTTP method already diagnoses this declaration and offers the same fix.
          return []
       }
 
+      context.diagnose(MacroIssue.invalidRequestType(declaration, macroName: node.macroName))
       return []
    }
 }

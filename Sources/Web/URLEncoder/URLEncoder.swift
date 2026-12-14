@@ -69,10 +69,32 @@ public final class URLEncoder: Sendable {
 
    // MARK: - Encoding
 
+   /// Encodes a value for use as a single URL path segment.
+   ///
+   /// - Parameters:
+   ///   - value: The original value of the segment, without percent encoding.
+   /// - Returns: A percent-encoded segment that preserves path separators as data.
+   /// - Throws:  `URLEncoderError` if the segment is empty or encoding fails.
+   public static func encodePathSegment(_ value: String) throws -> String {
+      var allowed = CharacterSet.urlPathAllowed
+      allowed.remove(charactersIn: "/%?#:")
+      if value == "." || value == ".." {
+         allowed.remove(charactersIn: ".")
+      }
+      guard
+         !value.isEmpty,
+         let segment = value.addingPercentEncoding(withAllowedCharacters: allowed)
+      else {
+         throw URLEncoderError.cannotPercentEncode(value)
+      }
+
+      return segment
+   }
+
    /// Encodes a dictionary of type `[String: any Sendable]` as a URL-encoded string.
    ///
    /// - Parameters:
-   ///   -  dict: A dictionary that will be encoded.
+   ///   - dict: A dictionary that will be encoded.
    /// - Returns: A URL-encoded string.
    /// - Throws:  `URLEncoderError` if encoding failed.
    public func encode(_ dict: [String: any Sendable]) throws -> String {

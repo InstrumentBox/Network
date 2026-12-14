@@ -1,55 +1,55 @@
-# Authorize Request
+# Authorize Requests
 
-Read how to use authorize requests using `RequestAuthorizer`.
+Use a request authorizer to add an authorization header to outgoing requests.
 
-## Implement Request Authorizer
+## Implement a Request Authorizer
 
-The *WebCore* library provides a `RequestAuthorizer` protocol that allows you to authorize all
-requests you send using a web client. `RequestAuthorizer` is a good place where you can fetch an
-authorization token in the keychain or suspend all requests and refresh all tokens using refresh 
-token. 
+Conform to ``RequestAuthorizer`` and return an ``AuthorizationHeader`` from
+`authorizationHeader(for:)`. This method is asynchronous, so you can fetch a token
+from the keychain or refresh an expired token before returning the header.
 
 ```swift
-class MyAppRequestAuthorizer: RequestAuthorizer {
-   ...
+import Foundation
+import Web
+import WebCore
 
-   func authorizationHeader(for request: some Request) async throws -> Header? {
-      let token = try keychain.fetchToken()
-      return .bearerAuthorization(with: token)
+struct BearerAuthorizer: RequestAuthorizer {
+   let token: String
+
+   func authorizationHeader(for request: some Request) async throws -> AuthorizationHeader {
+      .bearerAuthorization(token)
    }
 }
 ```
 
-Then you need to set this authorizer to web client configuration.
+Set the authorizer on the configuration before creating the client.
 
 ```swift
-let configuration: URLSessionWebClient.Configuration = .default
-configuration.requestAuthorizer = MyAppRequestAuthorizer(keychain: keychain)
-```
-
-## Skip Authorization for Requests
-
-If you need some requests to not to be authorized, you can either use a different web client 
-instance whose configuration doesn't have request authorizer, or conform desired requests to
-`NonAuthorizableRequest` protocol provided by the *Web* library
-
-```swift
-struct SomeRequestWithoutAuthorization: Request, NonAuthorizableRequest {
-   ...
+func makeClient(token: String) -> URLSessionWebClient {
+   let configuration: URLSessionWebClient.Configuration = .default
+   configuration.baseURL = URL(string: "https://api.example.com/")
+   configuration.requestAuthorizer = BearerAuthorizer(token: token)
+   return URLSessionWebClient(configuration: configuration)
 }
 ```
 
-or if your prefer to use macros
+## Skip Authorization for Individual Requests
+
+For a public endpoint, combine `@SkippedAuthorization` with the HTTP method macro.
+Here `@GET` generates the request and `@SkippedAuthorization` adds conformance to
+`NonAuthorizableRequest`.
 
 ```swift
+struct APIError: Error, Decodable {
+   let message: String
+}
+
 @SkippedAuthorization
-struct SomeRequestWithoutAuthorization {
-   ...
-}
+@GET<String, APIError>("status")
+struct ServiceStatusRequest { }
 ```
 
-In this case default implementation of `needsAuthorization(for:)` method of ``RequestAuthorizer``
-checks if request conform to `NonAuthorizableRequest` and returns `true` or `false` depending on
-this conformance.
-
-For more control you may implement `needsAuthorization(for:)` method by yourself. 
+If you implement `Request` yourself, you can also declare conformance to
+`NonAuthorizableRequest` directly. The default implementation of `needsAuthorization(for:)`
+returns `false` for these requests, so the client skips the authorizer's header.
+If you override this method, check for `NonAuthorizableRequest` to retain that behavior.

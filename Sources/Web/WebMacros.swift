@@ -22,6 +22,15 @@
 //  THE SOFTWARE.
 //
 
+/// An error thrown when request parameter names can only be checked at runtime.
+public enum RequestParameterError: Error, Equatable {
+   /// The query already contains an item with the given name.
+   case duplicateQueryItem(String)
+
+   /// The request already contains a header with the given case-insensitive name.
+   case duplicateHeader(String)
+}
+
 /// Generates conformance to a ``Request`` protocol and uses *CONNECT* HTTP method.
 ///
 /// - Parameters:
@@ -239,86 +248,75 @@ public macro TRACE<SuccessObject, ErrorObject>(_ path: String) = #externalMacro(
 
 // MARK: -
 
-/// Marks a variable that should be substituted to path string in *GET/POST/...* macro.
+/// Substitutes a non-optional instance property for the path segment with the same name.
 ///
-/// Variable this macro is attached SHOULD NOT be optional and name of variable MUST match path
-/// segment name in path string. Macro may be attached only to variables.
+/// Pass the original value without percent encoding. The macro encodes it as one segment.
 @attached(peer)
 public macro Path() = #externalMacro(module: "WebMacros", type: "PathMacro")
 
-/// Marks a variable that should be substituted to path string in *GET/POST/...* macro.
-///
-/// Variable this macro is attached SHOULD NOT be optional. Macro may be attached only to variables.
+/// Substitutes a non-optional instance property for a named path segment.
 ///
 /// - Parameters:
-///   - segmentName: Name of segment in path string.
+///   - segmentName: A string literal matching the placeholder without its leading colon.
 @attached(peer)
 public macro Path(_ segmentName: String) = #externalMacro(module: "WebMacros", type: "PathMacro")
 
-/// Marks a variable that should be used as query item in URL string.
-///
-/// Name of variable is used as query item name. Macro may be attached only to variables.
+/// Adds a query item named after the instance property. A `nil` value omits the item.
 @attached(peer)
 public macro Query() = #externalMacro(module: "WebMacros", type: "QueryMacro")
 
-/// Marks a variable that should be used as query item in URL string.
-///
-/// Macro may be attached only to variables.
+/// Adds a named query item using the value of an instance property.
 ///
 /// - Parameters:
-///   - queryItemName: Name of query item that the variable represents.
+///   - queryItemName: The name of the query item. It must be unique across the path and
+///                    the query properties.
 @attached(peer)
-public macro Query(_ queryItemName: String) = #externalMacro(module: "WebMacros", type: "QueryMacro")
+public macro Query(_ queryItemName: String) = #externalMacro(
+   module: "WebMacros",
+   type: "QueryMacro"
+)
 
-/// Marks a variable that should be used as header of request.
+/// Adds a header named after a stored `String` or `String?` instance property.
 ///
-/// Macro may be attached only to variables that have a type of `String`. Name of variable is used
-/// as header's name.
+/// A `nil` value omits the header. Use `@Headers` for constant values.
 @attached(peer)
 public macro Header() = #externalMacro(module: "WebMacros", type: "HeaderMacro")
 
-/// Marks a variable that should be used as header of request.
-///
-/// Macro may be attached only to variables that have a type of `String`.
+/// Adds a named header using a stored `String` or `String?` instance property.
 ///
 /// - Parameters:
-///   - headerName: Header's name of request.
+///   - headerName: The name of the header. Header names must be unique regardless of case.
 @attached(peer)
 public macro Header(_ headerName: String) = #externalMacro(module: "WebMacros", type: "HeaderMacro")
 
-/// Defines headers of a request with constant values.
-///
-/// Macro may be attached only to class or struct declarations.
+/// Defines headers on a request class or structure.
 ///
 /// - Parameters:
-///   - headers: A set of headers.
+///   - headers: Headers to include in every instance of the request.
 @attached(peer)
 public macro Headers(_ headers: [String: String]) = #externalMacro(
    module: "WebMacros",
    type: "HeadersMacro"
 )
 
-/// Marks a variable that should be used as body of a request.
+/// Uses a non-optional instance property as the request body.
 ///
-/// Macro may be attached only to variables. Each request MUST have the only variable marked with
-/// `@Body`.
+/// Mark at most one property. The macro selects ``StringBodyConverter`` for `String` and
+/// ``JSONEncoderBodyConverter`` for other `Encodable` types.
 @attached(peer)
 public macro Body() = #externalMacro(module: "WebMacros", type: "BodyMacro")
 
-/// Marks a variable that should be used as body of a request.
-///
-/// Macro may be attached only to variables. Each request MUST have the only variable marked with
-/// `@Body`. 
+/// Uses a custom converter to encode a non-optional instance property as the request body.
 ///
 /// - Parameters:
-///   - converter: Converter's initialization code that's used to create converter.
+///   - converter: A body converter whose input type matches the property.
 @attached(peer)
 public macro Body(_ converter: (any BodyConverter)) = #externalMacro(
    module: "WebMacros",
    type: "BodyMacro"
 )
 
-/// Generates conformance of request to ``NonAuthorizableRequest`` protocol.
+/// Generates conformance of the request to ``NonAuthorizableRequest``.
 @attached(extension, conformances: NonAuthorizableRequest)
 public macro SkippedAuthorization() = #externalMacro(
    module: "WebMacros",

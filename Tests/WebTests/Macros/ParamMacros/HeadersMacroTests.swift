@@ -35,73 +35,93 @@ private let testMacros: [String: Macro.Type] = [
 
 @Suite("@Headers")
 struct HeadersMacroTests {
-   @Test("Expanded if attached to class or struct", arguments: [
-      """
-      class SomeRequest {
-      }
-      """,
-      """
-      struct SomeRequest {
-      }
-      """
-   ])
-   func expandByAttachingToClassOrStruct(code: String) {
+   @Test("Accepts a class or struct", arguments: ["class Example {}", "struct Example {}"])
+   func requestType(declaration: String) {
       assertMacroExpansion(
-         """
-         @Headers([:])
-         \(code)
-         """,
-         expandedSource: code,
+         "@Headers([:])\n\(declaration)",
+         expandedSource: declaration,
          macros: testMacros
       )
    }
 
-   @Test("Shows error if attached to any other than class or struct", arguments: [
-      """
-      actor TestObjectRequest {
-      }
-      """,
-      """
-      let headers: Any
-      """,
-      """
-      var headers: Any
-      """,
-      """
-      enum TestObjectRequest {
-      }
-      """,
-      """
-      protocol TestObjectRequest {
-      }
-      """,
-      """
-      typealias MyRequest = TestObjectRequest
-      """,
-      """
-      func someFunc() {
-      }
-      """,
-      """
-      init() {
-      }
-      """,
-      """
-      deinit {
-      }
-      """
+   @Test("Requires a class or struct", arguments: [
+      "actor Example {}",
+      "let headers: Any",
+      "var headers: Any",
+      "protocol Example {}",
+      "typealias Alias = Example",
+      "func example() {}",
+      "init() {}",
+      "deinit {}"
    ])
-   func expandByAttachingToNotClassOrStruct(code: String) {
+   func invalidRequestType(declaration: String) {
       assertMacroExpansion(
-         """
-         @Headers([:])
-         \(code)
-         """,
-         expandedSource: code,
+         "@Headers([:])\n\(declaration)",
+         expandedSource: declaration,
          diagnostics: [
-            DiagnosticSpec(message: "@Headers is only applicable to class or struct", line: 1, column: 1)
+            DiagnosticSpec(
+               id: .init(domain: "WebMacros", id: "invalidRequestType"),
+               message: "@Headers can only be applied to a struct or class",
+               line: 1,
+               column: 1
+            )
          ],
          macros: testMacros
+      )
+   }
+
+   @Test("Replaces the enum keyword without touching modifiers or comments")
+   func replaceEnumWithStruct() {
+      assertMacroExpansion(
+         """
+         @Headers(["Accept": "application/json"])
+         public enum /* Request */ Example {
+            let value: String
+         }
+         """,
+         expandedSource: """
+         public enum /* Request */ Example {
+            let value: String
+         }
+         """,
+         diagnostics: [
+            DiagnosticSpec(
+               id: .init(domain: "WebMacros", id: "invalidRequestType"),
+               message: "@Headers can only be applied to a struct or class",
+               line: 2,
+               column: 8,
+               fixIts: [FixItSpec(message: "Replace 'enum' with 'struct'")]
+            )
+         ],
+         macros: testMacros,
+         fixedSource: """
+         @Headers(["Accept": "application/json"])
+         public struct /* Request */ Example {
+            let value: String
+         }
+         """,
+         indentationWidth: .spaces(3)
+      )
+   }
+
+   @Test("Avoids invalid replacements for enums with cases or inheritance", arguments: [
+      "enum Example {\n   case get\n}",
+      "enum Example: String {}"
+   ])
+   func noEnumFix(declaration: String) {
+      assertMacroExpansion(
+         "@Headers([:])\n\(declaration)",
+         expandedSource: declaration,
+         diagnostics: [
+            DiagnosticSpec(
+               id: .init(domain: "WebMacros", id: "invalidRequestType"),
+               message: "@Headers can only be applied to a struct or class",
+               line: 2,
+               column: 1
+            )
+         ],
+         macros: testMacros,
+         indentationWidth: .spaces(3)
       )
    }
 }

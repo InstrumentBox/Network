@@ -38,20 +38,20 @@ struct SkippedAuthorizationMacroTests {
    @Test("Generates conformance")
    func expandMacro() {
       assertMacroExpansion(
-      """
-      @SkippedAuthorization
-      struct TestObjectRequest {
-      }
-      """,
-      expandedSource:
-      """
-      struct TestObjectRequest {
-      }
+         """
+         @SkippedAuthorization
+         struct TestObjectRequest {
+         }
+         """,
+         expandedSource: """
+         struct TestObjectRequest {
+         }
 
-      extension TestObjectRequest: NonAuthorizableRequest {
-      }
-      """,
-      macros: testMacros
+         extension TestObjectRequest: Web::NonAuthorizableRequest {
+         }
+         """,
+         macros: testMacros,
+         indentationWidth: .spaces(3)
       )
    }
 }

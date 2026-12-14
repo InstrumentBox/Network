@@ -1,150 +1,145 @@
-# Declare Request Using Macros
+# Declare Requests Using Macros
 
-Learn how to declare requests using macros provided by the *Web* library.
+Use an HTTP method macro to generate a request, its URL and its response converters.
 
 ## Describe a Request
 
-The *Web* library also provides shortened way to declare requests by using macros. To declare a 
-simple request you just need to do following:
+Apply `@GET` to a struct or class to generate its conformance to ``Request``. The first type
+argument is the result of a successful request. The second is the error to decode and throw
+when the response validator selects the error converter.
 
 ```swift
-@GET<SomeObject, APIError>("path/to/some/object")
-struct SomeObjectRequest { }
+import Foundation
+import Web
+
+struct Article: Codable, Sendable {
+   let title: String
+}
+
+struct APIError: Error, Decodable {
+   let message: String
+}
+
+@GET<[Article], APIError>("articles")
+struct ArticlesRequest { }
 ```
 
-In this declaration `SomeObject` is the object you need to get in case when request will succeed 
-with successful status code and `APIError` is the object you need to catch when request will succeed
-with unsuccessful status code. These conditions may be customized by using ``ResponseValidator``.
+The request and its success type must conform to `Sendable`. The error type must conform to
+`Error`. Use a struct or a final class with immutable, sendable stored properties.
 
-Types of generated converters depend on types of `SuccessObject` and `ErrorObject`.
+Other supported methods are `@CONNECT`, `@DELETE`, `@HEAD`, `@OPTIONS`, `@PATCH`, `@POST`, `@PUT`
+and `@TRACE`. For a custom HTTP method, implement ``Request`` yourself.
 
-Type of Object | Type of Generated Converter
----|---
-Response | AsIsResponseConverter
-Data | DataResponseConverter
-Void | EmptyResponseConverter
-String | StringResponseConverter
-UIImage | ImageResponseConverter
-Any other type | JSONDecoderResponseConverter
+## Choose Response Converters
 
-The same table is valid for `ErrorObject`.
+The macro selects a converter for each response type. The default JSON converter requires
+`Decodable`, so most API errors conform to both `Error` and `Decodable`.
 
-If you need to use any other converter, you can just implement `successObjectResponseConverter`
-or `errorObjectResponseConverter` by yourself. Implementation of these computed properties MUST
-be inside of class or struct body.
+Response type                                              | Generated converter
+-----------------------------------------------------------|-------------------------------
+`Response`                                                 | `AsIsResponseConverter`
+`Foundation::Data`                                         | `DataResponseConverter`
+`Void` or `()`                                             | `EmptyResponseConverter`
+`String`                                                   | `StringResponseConverter`
+`UIImage` on platforms with UIKit                          | `ImageResponseConverter`
+Other `Decodable` types, including arrays and dictionaries | `JSONDecoderResponseConverter`
+
+To override either converter, declare `successObjectResponseConverter` or
+`errorObjectResponseConverter` directly in the request type. The macro only sees properties
+inside the type declaration.
 
 ```swift
-@GET<SomeObject, APIError>("path/to/some/object")
-struct SomeObjectRequest {
-   var successObjectResponseConverter: any ResponseConverter<SomeObject> {
-      MyOwnResponseConverter()
+@GET<Article, APIError>("featured")
+struct FeaturedArticleRequest {
+   var successObjectResponseConverter: any ResponseConverter<Article> {
+      PropertyListDecoderResponseConverter()
    }
 }
 ```
 
-Instead of `@GET` you may use any other macro with name that matches HTTP method name to declare 
-request with desired HTTP method.
+## Substitute Path Segments
 
-**Note:** custom HTTP methods are not supported. If you need custom HTTP method,
-you need to implement conformance to ``Request`` by yourself.
-
-## Make Path Dependent on Variables
-
-You are allowed to make a path dynamically changed. Path may have variables that begin with colon 
-sign. In this case a request declaration MUST have variables that marked with `@Path` macro.  
-Name of these variables may match name of variables in path or you may provide path variable name via 
-macro argument. Variable names in path MUST NOT be the same.
-
-Let's say you need to get some article written by an author:
+Use a string literal for a path with placeholders. Each placeholder occupies a whole path
+segment, begins with `:` and matches exactly one non-optional `@Path` property. Each name
+can appear only once. Use `@Path("name")` to specify a different name with a string literal.
 
 ```swift
-@GET<Article, APIError>("authors/:author_id/articles/:id")
-struct ArticleByIDRequest {
-   @Path
-   let id: Int
-
+@GET<Article, APIError>("authors/:author_id/articles/:slug")
+struct ArticleRequest {
    @Path("author_id")
    let authorID: Int
+
+   @Path
+   let slug: String
 }
 ```
+
+Pass each value without percent encoding. For example, `ArticleRequest(authorID: 7, slug: "a/b")`
+produces `authors/7/articles/a%2Fb`. If the value is empty, `toURLRequest(with:)` throws
+``URLEncoderError``. Substitution leaves the query and fragment untouched. Paths without
+`@Path` properties can use interpolation.
 
 ## Define Query Items
 
-Each request may have query items. To define query items you may write them directly in path string 
-if their values are constant or you may mark needed variables with `@Query` macro. In the 
-second case name of variable will be used as query parameter name. To customize it you need to pass 
-query parameter name via macro's argument. `@Query` variable may be optional. Duplication of 
-query item names is error.
+Put constant query items in the path. Use `@Query` for other values. An initialized or computed
+`@Query` property generates a compiler remark suggesting the path for constants. The property
+still contributes its value.
 
 ```swift
-@GET<SomeObject, APIError>("path/to/some/object?query_item=42")
-struct SomeObjectRequest {
+@GET<[Article], APIError>("articles?sort=title")
+struct SearchRequest {
    @Query
-   let otherQueryItem: String
+   let page: Int
 
-   @Query("another_query_item")
-   let anotherQueryItem: Bool?
+   @Query("q")
+   let searchText: String?
 }
 ```
+
+Declare each parameter as a separate instance property. Both `@Query` and `@Header` use the
+property name by default and omit `nil` values. Query names must be unique across the path
+and the properties. For example, adding `@Query("sort")` above would duplicate `sort`.
 
 ## Define Headers
 
-Headers also can be defined by using macros. The first macro is `@Headers` that's attached to class
-or struct declaring request and used to define headers with constant values. The second one is
-`@Header` that's attached to variables of `String` type. Name of variable is used as name of header
-in that case. To customize name of header you it via argument of macro. `@Header` variable may be
-optional. Duplication of header names is error.
+Use one `@Headers` attribute on the request type for shared or constant headers. Use `@Header`
+on a stored `String` or `String?` property without an initializer or accessors.
 
 ```swift
-@GET<SomeObject, APIError>("path/to/some/object")
-@Headers([
-   "Header-One": "value 1",
-   "Header-Two": "value 2"
-])
-struct SomeObjectRequest {
-   @Header
-   let headerThree: String
-
-   @Header("Header-Four")
-   let headerFour: String
+@GET<[Article], APIError>("articles")
+@Headers(["Accept": "application/json"])
+struct LocalizedArticlesRequest {
+   @Header("Accept-Language")
+   let language: String?
 }
 ```
 
-## Send Request with Body
+Header names are case-insensitive. Adding `@Header("accept")` here would duplicate `Accept`.
+The compiler diagnoses duplicate header and query names it can determine from literals and
+property names. When a name depends on an expression, `toURLRequest(with:)` checks it at
+runtime and throws ``RequestParameterError`` for a duplicate.
 
-Body of request may be passed using `@Body` macro. Each request must contain at most one body 
-parameter.
+## Send a Request with a Body
+
+Mark at most one non-optional instance property with `@Body`. Declare its type so the macro
+can select `StringBodyConverter` for `String` or `JSONEncoderBodyConverter` for other
+`Encodable` types.
 
 ```swift
-@POST<SomeObject, APIError>("path/to/some/object")
-struct SomeObjectRequest {
+@POST<Article, APIError>("articles")
+struct CreateArticleRequest {
    @Body
-   let object: SomeObject
+   let article: Article
 }
 ```
 
-Types of body converter that is used to convert body to data will depend on type of variable `@Body`
-macro is attached. Variable should not be optional.
-
-Type of Object | Type of Generated Converter
----|---
-String | StringBodyConverter
-Any other type | JSONEncoderResponseConverter
-
-If you need to customize body converter's type or customize initialization of converter, you may do
-this by passing argument to `@Body` macro. In that case type of variable must match type body 
-converter works with.
-
-Let's say you need to customize date encoding strategy of your `JSONEncoder` that's used by converter.
+Alternatively, pass a converter to `@Body`. Its input type must match the property type.
+For example, send the bytes of a file directly with a specific content type.
 
 ```swift
-@POST<SomeObject, APIError>("path/to/some/object")
-struct SomeObjectRequest {
-   @Body(JSONEncoderBodyConverter<SomeObject>(encoder: {
-      let encoder = JSONEncoder()
-      encoder.dateEncodingStrategy = .iso8601
-      return encoder
-   }()))
-   let someObject: SomeObject
+@POST<Void, APIError>("files")
+struct UploadFileRequest {
+   @Body(DataBodyConverter(contentType: "application/octet-stream"))
+   let file: Foundation::Data
 }
 ```

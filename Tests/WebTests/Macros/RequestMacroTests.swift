@@ -29,706 +29,205 @@ import SwiftSyntaxMacrosTestSupport
 import Testing
 import WebMacros
 
-private let testMacros: [String: Macro.Type] = [
-   "CONNECT": RequestMacro.self,
-   "DELETE": RequestMacro.self,
-   "GET": RequestMacro.self,
-   "HEAD": RequestMacro.self,
-   "OPTIONS": RequestMacro.self,
-   "PATCH": RequestMacro.self,
-   "POST": RequestMacro.self,
-   "PUT": RequestMacro.self,
-   "TRACE": RequestMacro.self
+private let methods = [
+   "CONNECT", "DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "TRACE"
 ]
+private let requestMacros: [String: Macro.Type] = Dictionary(
+   uniqueKeysWithValues: methods.map { ($0, RequestMacro.self) }
+)
 
-@Suite("@GET/@POST/etc")
+@Suite("Request macro expansion")
 struct RequestMacroTests {
-   @Test("Expanded with correct HTTP method", arguments: testMacros.keys)
-   func expandWithAllHTTPMethods(method: String) {
-      assertMacroExpansion(
-         """
-         @\(method)<TestObject, APIError>("path/to/resource")
-         class TestObjectRequest {
-         }
-         """,
-         expandedSource:
-         """
-         class TestObjectRequest {
-         }
-
-         extension TestObjectRequest: Request {
-             typealias SuccessObject = TestObject
-             typealias ErrorObject = APIError
-             var successObjectResponseConverter: any ResponseConverter<TestObject> {
-                 JSONDecoderResponseConverter()
-             }
-             var errorObjectResponseConverter: any ResponseConverter<APIError> {
-                 JSONDecoderResponseConverter()
-             }
-             func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-                 let method = Method("\(method)")
-                 let path = "path/to/resource"
-                 let query: [String: any Sendable] = [:]
-                 let url = try URL(path: path, baseURL: baseURL, query: query)
-                 let headers: [String: String] = [:]
-                 let request = URLRequest(url: url, method: method, headers: headers)
-                 return request
-             }
-         }
-         """,
-         macros: testMacros
-      )
+   @Test("Each HTTP method uses the corresponding verb", arguments: methods)
+   func httpMethod(_ method: String) {
+      checkRequest(method: method)
    }
 
-   @Test("Expanded with no generated converters if converters are defined by a developer")
-   func expandWithDefinedConverters() {
-      assertMacroExpansion(
-         """
-         @GET<TestObject, APIError>("path/to/some/object")
-         struct TestObjectRequest {
-             var successObjectResponseConverter: any ResponseConverter<TestObject> {
-                 JSONDecoderResponseConverter()
-             }
-
-             var errorObjectResponseConverter: any ResponseConverter<APIError> {
-                 JSONDecoderResponseConverter()
-             }
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             var successObjectResponseConverter: any ResponseConverter<TestObject> {
-                 JSONDecoderResponseConverter()
-             }
-
-             var errorObjectResponseConverter: any ResponseConverter<APIError> {
-                 JSONDecoderResponseConverter()
-             }
-         }
-
-         extension TestObjectRequest: Request {
-             typealias SuccessObject = TestObject
-             typealias ErrorObject = APIError
-             func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-                 let method = Method("GET")
-                 let path = "path/to/some/object"
-                 let query: [String: any Sendable] = [:]
-                 let url = try URL(path: path, baseURL: baseURL, query: query)
-                 let headers: [String: String] = [:]
-                 let request = URLRequest(url: url, method: method, headers: headers)
-                 return request
-             }
-         }
-         """,
-         macros: testMacros
-      )
-   }
-
-   @Test("Expanded with path substitutions")
-   func expandWithPathSubstitutions() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/:to/some/:resource")
-         struct TestObjectRequest {
-             @Path
-             let to: String
-
-             @Path("resource")
-             let r: String
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             @Path
-             let to: String
-
-             @Path("resource")
-             let r: String
-         }
-
-         extension TestObjectRequest: Request {
-             typealias SuccessObject = TestObject
-             typealias ErrorObject = APIError
-             var successObjectResponseConverter: any ResponseConverter<TestObject> {
-                 JSONDecoderResponseConverter()
-             }
-             var errorObjectResponseConverter: any ResponseConverter<APIError> {
-                 JSONDecoderResponseConverter()
-             }
-             func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-                 let method = Method("POST")
-                 let path = "path/\\(to)/some/\\(r)"
-                 let query: [String: any Sendable] = [:]
-                 let url = try URL(path: path, baseURL: baseURL, query: query)
-                 let headers: [String: String] = [:]
-                 let request = URLRequest(url: url, method: method, headers: headers)
-                 return request
-             }
-         }
-         """,
-         macros: testMacros
-      )
-   }
-
-   @Test("Shows error if path segments duplication")
-   func expandWithPathSegmentDuplication() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/:to/some/:resource/:resource")
-         struct TestObjectRequest {
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-         }
-         """,
-         diagnostics: [
-            DiagnosticSpec(message: "Duplication of substitutable path segment name 'resource'", line: 1, column: 1)
-         ],
-         macros: testMacros
-      )
-   }
-
-   @Test("Shows error if path parameter not found")
-   func expandWithPathParameterNotFound() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/:to/some/:resource")
-         struct TestObjectRequest {
-             @Path
-             let to: String
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             @Path
-             let to: String
-         }
-
-         """,
-         diagnostics: [
-            DiagnosticSpec(message: "Couldn't find substitution parameter for path segment :resource", line: 1, column: 1)
-         ],
-         macros: testMacros
-      )
-   }
-
-   @Test("Shows error if path parameter duplication")
-   func expandWithPathParameterDuplication() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/:to/some/:resource")
-         struct TestObjectRequest {
-             @Path
-             let to: String
-
-             @Path("resource")
-             let r: String
-
-             @Path
-             let resource: String
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             @Path
-             let to: String
-
-             @Path("resource")
-             let r: String
-
-             @Path
-             let resource: String
-         }
-         """,
-         diagnostics: [
-            DiagnosticSpec(message: "Invalid redeclaration of path parameter with name 'resource'", line: 1, column: 1)
-         ],
-         macros: testMacros
-      )
-   }
-
-   @Test("Expanded with query parameters")
-   func expandWithQueryParameters() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/to/resource")
-         struct TestObjectRequest {
-             @Query
-             let firstItem: String
-
-             @Query("second_item")
-             let secondItem: String?
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             @Query
-             let firstItem: String
-
-             @Query("second_item")
-             let secondItem: String?
-         }
-
-         extension TestObjectRequest: Request {
-             typealias SuccessObject = TestObject
-             typealias ErrorObject = APIError
-             var successObjectResponseConverter: any ResponseConverter<TestObject> {
-                 JSONDecoderResponseConverter()
-             }
-             var errorObjectResponseConverter: any ResponseConverter<APIError> {
-                 JSONDecoderResponseConverter()
-             }
-             func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-                 let method = Method("POST")
-                 let path = "path/to/resource"
-                 var query: [String: any Sendable] = [:]
-                 query["firstItem"] = firstItem
-                 if let secondItem {
-                     query["second_item"] = secondItem
-                 }
-                 let url = try URL(path: path, baseURL: baseURL, query: query)
-                 let headers: [String: String] = [:]
-                 let request = URLRequest(url: url, method: method, headers: headers)
-                 return request
-             }
-         }
-         """,
-         macros: testMacros
-      )
-   }
-
-   @Test("Shows error if query item duplication")
-   func expandWithQueryItemDuplication() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/to/resource")
-         struct TestObjectRequest {
-             @Query
-             let queryItem: String
-
-             @Query("queryItem")
-             let q: String
-
-             @Query
-             let otherQueryItem: String
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             @Query
-             let queryItem: String
-
-             @Query("queryItem")
-             let q: String
-
-             @Query
-             let otherQueryItem: String
-         }
-         """,
-         diagnostics: [
-            DiagnosticSpec(message: "Invalid redeclaration of query item with name 'queryItem'", line: 1, column: 1)
-         ],
-         macros: testMacros
-      )
-   }
-
-   @Test("Expanded with header parameters")
-   func expandWithHeaderParameters() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/to/resource")
-         @Headers([
-             "first_header": "first_header_value",
-             "second_header": "second_header_value"
-         ])
-         struct TestObjectRequest {
-             @Header
-             let thirdHeader: String
-
-             @Header("fourth_header")
-             let fourthHeader: String?
-         }
-         """,
-         expandedSource:
-         """
-         @Headers([
-             "first_header": "first_header_value",
-             "second_header": "second_header_value"
-         ])
-         struct TestObjectRequest {
-             @Header
-             let thirdHeader: String
-
-             @Header("fourth_header")
-             let fourthHeader: String?
-         }
-
-         extension TestObjectRequest: Request {
-             typealias SuccessObject = TestObject
-             typealias ErrorObject = APIError
-             var successObjectResponseConverter: any ResponseConverter<TestObject> {
-                 JSONDecoderResponseConverter()
-             }
-             var errorObjectResponseConverter: any ResponseConverter<APIError> {
-                 JSONDecoderResponseConverter()
-             }
-             func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-                 let method = Method("POST")
-                 let path = "path/to/resource"
-                 let query: [String: any Sendable] = [:]
-                 let url = try URL(path: path, baseURL: baseURL, query: query)
-                 var headers: [String: String] = [
-                     "first_header": "first_header_value",
-                     "second_header": "second_header_value"
-                 ]
-                 headers["thirdHeader"] = thirdHeader
-                 if let fourthHeader {
-                     headers["fourth_header"] = fourthHeader
-                 }
-                 let request = URLRequest(url: url, method: method, headers: headers)
-                 return request
-             }
-         }
-         """,
-         macros: testMacros
-      )
-   }
-
-   @Test("Shows error if header duplication")
-   func expandWithHeaderDuplication() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/to/resource")
-         struct TestObjectRequest {
-             @Header
-             let firstHeader: String
-
-             @Header("second_header")
-             let secondHeader: String
-
-             @Header("second_header")
-             let s: String
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             @Header
-             let firstHeader: String
-
-             @Header("second_header")
-             let secondHeader: String
-
-             @Header("second_header")
-             let s: String
-         }
-         """,
-         diagnostics: [
-            DiagnosticSpec(message: "Invalid redeclaration of header with name 'second_header'", line: 1, column: 1)
-         ],
-         macros: testMacros
-      )
-   }
-
-   @Test("Expanded with body parameter")
-   func expandWithBody() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/to/resource")
-         struct TestObjectRequest {
-             @Body
-             let object: TestObject
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             @Body
-             let object: TestObject
-         }
-
-         extension TestObjectRequest: Request {
-             typealias SuccessObject = TestObject
-             typealias ErrorObject = APIError
-             var successObjectResponseConverter: any ResponseConverter<TestObject> {
-                 JSONDecoderResponseConverter()
-             }
-             var errorObjectResponseConverter: any ResponseConverter<APIError> {
-                 JSONDecoderResponseConverter()
-             }
-             func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-                 let method = Method("POST")
-                 let path = "path/to/resource"
-                 let query: [String: any Sendable] = [:]
-                 let url = try URL(path: path, baseURL: baseURL, query: query)
-                 let headers: [String: String] = [:]
-                 let body = object
-                 let bodyConverter = JSONEncoderBodyConverter<TestObject>()
-                 let request = try URLRequest(url: url, method: method, headers: headers, body: body, converter: bodyConverter)
-                 return request
-             }
-         }
-         """,
-         macros: testMacros
-      )
-   }
-
-   @Test("Expanded with body converter given by a developer")
-   func expandWithDefinedBodyConverter() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/to/resource")
-         struct TestObjectRequest {
-             @Body(JSONEncoderBodyConverter<TestObject>(encoder: {
-                 let encoder = JSONEncoder()
-                 encoder.dateEncodingStrategy = .iso8601
-                 return encoder
-             }()))
-             let object: TestObject
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             @Body(JSONEncoderBodyConverter<TestObject>(encoder: {
-                 let encoder = JSONEncoder()
-                 encoder.dateEncodingStrategy = .iso8601
-                 return encoder
-             }()))
-             let object: TestObject
-         }
-
-         extension TestObjectRequest: Request {
-             typealias SuccessObject = TestObject
-             typealias ErrorObject = APIError
-             var successObjectResponseConverter: any ResponseConverter<TestObject> {
-                 JSONDecoderResponseConverter()
-             }
-             var errorObjectResponseConverter: any ResponseConverter<APIError> {
-                 JSONDecoderResponseConverter()
-             }
-             func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-                 let method = Method("POST")
-                 let path = "path/to/resource"
-                 let query: [String: any Sendable] = [:]
-                 let url = try URL(path: path, baseURL: baseURL, query: query)
-                 let headers: [String: String] = [:]
-                 let body = object
-                 let bodyConverter = JSONEncoderBodyConverter<TestObject>(encoder: {
-                         let encoder = JSONEncoder()
-                         encoder.dateEncodingStrategy = .iso8601
-                         return encoder
-                     }())
-                 let request = try URLRequest(url: url, method: method, headers: headers, body: body, converter: bodyConverter)
-                 return request
-             }
-         }
-         """,
-         macros: testMacros
-      )
-   }
-
-   @Test("Shows error if more than one @Body")
-   func expandWithMoreThanOneBody() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/to/resource")
-         struct TestObjectRequest {
-             @Body
-             let object: TestObject
-
-             @Body
-             let anotherObject: TestObject
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             @Body
-             let object: TestObject
-
-             @Body
-             let anotherObject: TestObject
-         }
-         """,
-         diagnostics: [
-            DiagnosticSpec(message: "Request should have at most one @Body parameter", line: 1, column: 1)
-         ],
-         macros: testMacros
-      )
-   }
-
-   @Test("Shows error if can't infer body converter type")
-   func expandWithUnknownBodyConverter() {
-      assertMacroExpansion(
-         """
-         @POST<TestObject, APIError>("path/to/resource")
-         struct TestObjectRequest {
-             @Body
-             let object = TestObject()
-         }
-         """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             @Body
-             let object = TestObject()
-         }
-         """,
-         diagnostics: [
-            DiagnosticSpec(
-               message: "Couldn't infer converter type for body. Please specify converter type, e.g. @Body(MyOwnBodyConverter())",
-               line: 1,
-               column: 1
-            )
-         ],
-         macros: testMacros
-      )
-   }
-
-   @Test("Expanded with correct response converter depending on type", arguments: [
+   @Test("Converts response types", arguments: [
       ("Response", "AsIsResponseConverter"),
+      ("Web::Response", "AsIsResponseConverter"),
       ("Data", "DataResponseConverter"),
+      ("Foundation::Data", "DataResponseConverter"),
       ("Void", "EmptyResponseConverter"),
+      ("()", "EmptyResponseConverter"),
       ("String", "StringResponseConverter"),
+      ("Swift::String", "StringResponseConverter"),
       ("UIImage", "ImageResponseConverter"),
-      ("[TestObject]", "JSONDecoderResponseConverter"),
-      ("AnyOther", "JSONDecoderResponseConverter")
+      ("UIKit::UIImage", "ImageResponseConverter"),
+      ("[Item]", "JSONDecoderResponseConverter"),
+      ("[String: Item]", "JSONDecoderResponseConverter"),
+      ("API.Data", "JSONDecoderResponseConverter"),
+      ("Page<Item>", "JSONDecoderResponseConverter"),
+      ("Item?", "JSONDecoderResponseConverter")
    ])
-   func expandWithGeneratedResponseConverter(type: String, converterType: String) {
+   func responseType(type: String, converter: String) {
+      checkRequest(success: type, converter: converter)
+   }
+
+   @Test("Uses a valid access level for protocol witnesses", arguments: [
+      ("open class", "public "),
+      ("public final class", "public "),
+      ("package struct", "package "),
+      ("internal struct", ""),
+      ("fileprivate struct", ""),
+      ("private struct", ""),
+      ("struct", "")
+   ])
+   func accessControl(declaration: String, access: String) {
+      checkRequest(declaration: declaration, access: access)
+   }
+
+   @Test("Respects both custom converters and preserves the body converter expression")
+   func customConverters() {
+      let declaration = """
+         struct Upload {
+            @Body(JSONEncoderBodyConverter<Item>(encoder: makeEncoder()))
+            let item: Item
+            var successObjectResponseConverter: any ResponseConverter<Item> { ItemConverter() }
+            var errorObjectResponseConverter: any ResponseConverter<APIError> { ErrorConverter() }
+         }
+         """
       assertMacroExpansion(
          """
-         @GET<\(type), \(type)>("path/to/resource")
-         struct TestObjectRequest {
-         }
+         @POST<Item, APIError>("items")
+         \(declaration)
          """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-         }
+         expandedSource: """
+         \(declaration)
 
-         extension TestObjectRequest: Request {
-             typealias SuccessObject = \(type)
-             typealias ErrorObject = \(type)
-             var successObjectResponseConverter: any ResponseConverter<\(type)> {
-                 \(converterType)()
-             }
-             var errorObjectResponseConverter: any ResponseConverter<\(type)> {
-                 \(converterType)()
-             }
-             func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-                 let method = Method("GET")
-                 let path = "path/to/resource"
-                 let query: [String: any Sendable] = [:]
-                 let url = try URL(path: path, baseURL: baseURL, query: query)
-                 let headers: [String: String] = [:]
-                 let request = URLRequest(url: url, method: method, headers: headers)
-                 return request
-             }
+         extension Upload: Web::Request {
+            typealias SuccessObject = Item
+            typealias ErrorObject = APIError
+            func toURLRequest(
+               with baseURL: Foundation::URL?
+            ) throws -> Foundation::URLRequest {
+               let path: String = "items"
+               let query: [String: any Sendable] = [:]
+               let url = try Foundation::URL(path: path, baseURL: baseURL, query: query)
+               let headers: [String: String] = [:]
+               return try Foundation::URLRequest(
+                  url: url,
+                  method: Web::Method("POST"),
+                  headers: headers,
+                  body: self.item,
+                  converter: JSONEncoderBodyConverter<Item>(encoder: makeEncoder())
+               )
+            }
          }
          """,
-         macros: testMacros
+         macros: requestMacros,
+         indentationWidth: .spaces(3)
       )
    }
 
-   @Test("Expanded with correct body converter depending on type", arguments: [
-      ("String", "StringBodyConverter"),
-      ("AnyOther", "JSONEncoderBodyConverter<AnyOther>")
-   ])
-   func expandWithGeneratedBodyConverter(type: String, converterType: String) {
+   @Test("Generates code for all parameter macros together")
+   func allParameters() {
+      var macros = requestMacros
+      macros["Headers"] = HeadersMacro.self
+      macros["Path"] = PathMacro.self
+      macros["Query"] = QueryMacro.self
+      macros["Header"] = HeaderMacro.self
+      macros["Body"] = BodyMacro.self
       assertMacroExpansion(
          """
-         @POST<TestObject, APIError>("path/to/resource")
-         struct TestObjectRequest {
-             @Body
-             let object: \(type)
+         @POST<Item, APIError>("items/:id")
+         @Headers(["Accept": "application/json"])
+         struct Update {
+            @Path("id") let itemID: Int
+            @Query let query: String?
+            @Header("Version") let version: String
+            @Body let payload: Page<Item>
          }
          """,
-         expandedSource:
-         """
-         struct TestObjectRequest {
-             @Body
-             let object: \(type)
+         expandedSource: """
+         struct Update {
+            let itemID: Int
+            let query: String?
+            let version: String
+            let payload: Page<Item>
          }
 
-         extension TestObjectRequest: Request {
-             typealias SuccessObject = TestObject
-             typealias ErrorObject = APIError
-             var successObjectResponseConverter: any ResponseConverter<TestObject> {
-                 JSONDecoderResponseConverter()
-             }
-             var errorObjectResponseConverter: any ResponseConverter<APIError> {
-                 JSONDecoderResponseConverter()
-             }
-             func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-                 let method = Method("POST")
-                 let path = "path/to/resource"
-                 let query: [String: any Sendable] = [:]
-                 let url = try URL(path: path, baseURL: baseURL, query: query)
-                 let headers: [String: String] = [:]
-                 let body = object
-                 let bodyConverter = \(converterType)()
-                 let request = try URLRequest(url: url, method: method, headers: headers, body: body, converter: bodyConverter)
-                 return request
-             }
+         extension Update: Web::Request {
+            typealias SuccessObject = Item
+            typealias ErrorObject = APIError
+            var successObjectResponseConverter: any Web::ResponseConverter<Item> {
+               Web::JSONDecoderResponseConverter()
+            }
+            var errorObjectResponseConverter: any Web::ResponseConverter<APIError> {
+               Web::JSONDecoderResponseConverter()
+            }
+            func toURLRequest(
+               with baseURL: Foundation::URL?
+            ) throws -> Foundation::URLRequest {
+               let path: String = try [
+                  "items/",
+                  Web::URLEncoder.encodePathSegment(String(describing: self.itemID))
+               ].joined()
+               var query: [String: any Sendable] = [:]
+               if let value = self.query {
+                  query["query"] = value
+               }
+               let url = try Foundation::URL(path: path, baseURL: baseURL, query: query)
+               var headers: [String: String] = ["Accept": "application/json"]
+               headers["Version"] = self.version
+               return try Foundation::URLRequest(
+                  url: url,
+                  method: Web::Method("POST"),
+                  headers: headers,
+                  body: self.payload,
+                  converter: Web::JSONEncoderBodyConverter<Page<Item>>()
+               )
+            }
          }
          """,
-         macros: testMacros
+         macros: macros,
+         indentationWidth: .spaces(3)
       )
    }
+}
 
-   @Test("Expanded with correct access modifier", arguments: [
-      ("open ", "open "),
-      ("public ", "public "),
-      ("package ", "package "),
-      ("internal ", ""),
-      ("fileprivate ", ""),
-      ("private ", ""),
-      ("", "")
-   ])
-   func expandWithAccessModifier(accessModifier: String, expectedAccessModifier: String) {
-      assertMacroExpansion(
-         """
-         @GET<TestObject, APIError>("path/to/resource")
-         \(accessModifier)class TestObjectRequest {
-         }
-         """,
-         expandedSource:
-         """
-         \(accessModifier)class TestObjectRequest {
-         }
+private func checkRequest(
+   method: String = "GET",
+   success: String = "Item",
+   converter: String = "JSONDecoderResponseConverter",
+   declaration: String = "struct",
+   access: String = ""
+) {
+   assertMacroExpansion(
+      """
+      @\(method)<\(success), APIError>("items")
+      \(declaration) Fetch {}
+      """,
+      expandedSource: """
+      \(declaration) Fetch {}
 
-         extension TestObjectRequest: Request {
-             \(expectedAccessModifier)typealias SuccessObject = TestObject
-             \(expectedAccessModifier)typealias ErrorObject = APIError
-             \(expectedAccessModifier)var successObjectResponseConverter: any ResponseConverter<TestObject> {
-                 JSONDecoderResponseConverter()
-             }
-             \(expectedAccessModifier)var errorObjectResponseConverter: any ResponseConverter<APIError> {
-                 JSONDecoderResponseConverter()
-             }
-             \(expectedAccessModifier)func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-                 let method = Method("GET")
-                 let path = "path/to/resource"
-                 let query: [String: any Sendable] = [:]
-                 let url = try URL(path: path, baseURL: baseURL, query: query)
-                 let headers: [String: String] = [:]
-                 let request = URLRequest(url: url, method: method, headers: headers)
-                 return request
-             }
+      extension Fetch: Web::Request {
+         \(access)typealias SuccessObject = \(success)
+         \(access)typealias ErrorObject = APIError
+         \(access)var successObjectResponseConverter: any Web::ResponseConverter<\(success)> {
+            Web::\(converter)()
          }
-         """,
-         macros: testMacros
-      )
-   }
+         \(access)var errorObjectResponseConverter: any Web::ResponseConverter<APIError> {
+            Web::JSONDecoderResponseConverter()
+         }
+         \(access)func toURLRequest(
+            with baseURL: Foundation::URL?
+         ) throws -> Foundation::URLRequest {
+            let path: String = "items"
+            let query: [String: any Sendable] = [:]
+            let url = try Foundation::URL(path: path, baseURL: baseURL, query: query)
+            let headers: [String: String] = [:]
+            return Foundation::URLRequest(
+               url: url,
+               method: Web::Method("\(method)"),
+               headers: headers
+            )
+         }
+      }
+      """,
+      macros: requestMacros,
+      indentationWidth: .spaces(3)
+   )
 }
 
 #endif

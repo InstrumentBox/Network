@@ -34,6 +34,25 @@ struct URLEncoderTests {
 
    // MARK: - Tests
 
+   @Test("Encodes path segments without changing URL structure", arguments: [
+      ("a/b?c#d% e", "a%2Fb%3Fc%23d%25%20e"),
+      ("scheme:value", "scheme%3Avalue"),
+      ("..", "%2E%2E"),
+      (".", "%2E"),
+      ("a.b", "a.b"),
+      ("я", "%D1%8F")
+   ])
+   func encodePathSegment(value: String, expected: String) throws {
+      #expect(try URLEncoder.encodePathSegment(value) == expected)
+   }
+
+   @Test("Rejects empty path segments")
+   func emptyPathSegment() {
+      #expect(throws: URLEncoderError.self) {
+         try URLEncoder.encodePathSegment("")
+      }
+   }
+
    @Test("Encodes bool as literal")
    func testEncodeBool() throws {
       let value = try encoder.encode(["bool": true])

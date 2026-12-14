@@ -33,6 +33,6 @@ public struct SkippedAuthorizationMacro: ExtensionMacro {
       conformingTo protocols: [TypeSyntax],
       in context: some MacroExpansionContext
    ) throws -> [ExtensionDeclSyntax] {
-      try [ExtensionDeclSyntax("extension \(type): NonAuthorizableRequest") { }]
+      try [ExtensionDeclSyntax("extension \(type): Web::NonAuthorizableRequest") { }]
    }
 }
