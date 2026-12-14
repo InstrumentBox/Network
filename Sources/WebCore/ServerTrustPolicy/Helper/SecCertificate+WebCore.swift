@@ -25,12 +25,14 @@
 import Foundation
 
 extension SecCertificate {
-   /// Finds and returns all certificates in a given bundle. A certificate is a file with one of the
-   /// following extensions: .cer/.CER, .crt/.CRT, or .der/.DER.
+   /// Loads DER-encoded certificates from a bundle.
+   ///
+   /// The loader looks for `.cer`, `.crt`, and `.der` resources in lowercase or uppercase.
+   /// It skips files it can't read or parse.
    ///
    /// - Parameters:
-   ///   - bundle: Bundle, in which certificates should be found. Defaults to `Bundle.main`.
-   /// - Returns: Array of certificates found in given bundle.
+   ///   - bundle: The bundle to search. Defaults to the main bundle.
+   /// - Returns: The certificates the loader could read and parse.
    public static func all(in bundle: Bundle = .main) -> [SecCertificate] {
       let paths = [".cer", ".CER", ".crt", ".CRT", ".der", ".DER"].flatMap { ext -> [String] in
          bundle.paths(forResourcesOfType: ext, inDirectory: nil)

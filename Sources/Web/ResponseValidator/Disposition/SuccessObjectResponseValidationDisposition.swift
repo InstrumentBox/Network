@@ -22,15 +22,22 @@
 //  THE SOFTWARE.
 //
 
-/// Response validation disposition that uses `successObjectResponseConverter` provided by a request object.
+/// Uses the request's success converter to produce a return value.
 public struct SuccessObjectResponseValidationDisposition: ResponseValidationDisposition {
    // MARK: - Init
    
-   /// Creates and returns a new instance of `SuccessObjectResponseValidationDisposition`.
+   /// Creates a disposition for a successful response.
    public init() { }
 
    // MARK: - ResponseValidationDisposition
 
+   /// Converts a successful response.
+   ///
+   /// - Parameters:
+   ///   - response: The HTTP response to convert.
+   ///   - request: The request that supplies the success converter.
+   /// - Returns: The value produced by the success converter.
+   /// - Throws:  The converter's error if conversion fails.
    public func processResponse<SuccessObject: Sendable>(
       _ response: Response,
       for request: some Request<SuccessObject>

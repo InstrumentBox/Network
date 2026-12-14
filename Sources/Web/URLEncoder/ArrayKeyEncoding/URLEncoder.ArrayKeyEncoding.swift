@@ -23,13 +23,13 @@
 //
 
 extension URLEncoder {
-   /// Encoding to apply to array keys.
+   /// A strategy for naming each element of an array in a query or form body.
    public protocol ArrayKeyEncoding: Sendable {
-      /// Encodes and returns a given key.
+      /// Formats the key for one array element.
       ///
       /// - Parameters:
-      ///   - key: A key to be encoded.
-      /// - Returns: Encoded key.
+      ///   - key: The array's parameter name.
+      /// - Returns: The name to use for the element before percent encoding.
       func encode(_ key: String) -> String
    }
 }

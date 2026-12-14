@@ -1,51 +1,75 @@
-# Getting Started
+# Test a Request with a Response File
 
-Read how to use `StubbedWebClient` in your test environment.
+Load a response from your test bundle and check the value your app receives.
 
-## Overview
+## Create a Response File
 
-``StubbedWebClient`` is an implementation of `WebClient` protocol that allows you to stub responses 
-to your requests.
+Add a file named `Article.response` to your test target's resources. Save it as UTF-8 with
+Unix line endings (LF).
 
-## Create a web client and receive stubbed response 
-
-```swift
-import WebStub
-
-let configuration = StubbedWebClient.Configuration()
-let webClient = StubbedWebClient(configuration: configuration)
-```
-
-For now, if you will try to send request, web client throws error that is has no registered 
-responses.  To solve this, you need to register a response. Let's say you need to do it for 
-`SomeObjectRequest`
-
-```swift
-let chain = await client.stubChain(for: SomeObjectRequest.self)
-await chain.registerResponse(at: <URL to file with a response>)
-```
-
-Now you need to add a response file. Response file is a file with the following format:
-
-```
+```text
 200
-Content-Type: application/json; charset=utf-8
+Content-Type: application/json
 
 {
-   "this": "Value",
-   "that"": 42
+   "title": "A guide to Swift"
 }
 ```
 
-As you can see, this format is very similar to an HTTP message. The first line MUST contain status 
-code. The next lines MAY contains headers. Each header MUST be on a separate line. Response body 
-MUST be preceded by empty line. If empty line is right after status code, next headers will be 
-considered as response's body.
+Put the numeric status code on the first line. Each optional header goes on a separate line
+and must contain exactly one colon. Leave a blank line before the body, even if you omit the
+headers. For a response without headers or a body, a status code alone is enough.
 
-Now you can send request and receive stubbed response
+The parser adds a line feed after each line of the body, including the last one. Keep this in
+mind if your test compares strings or raw bytes.
+
+## Register the File and Run the Test
+
+Add `Web` and `WebStub` to your test target. This Swift Testing example uses a class from the
+Xcode test bundle to locate the resource.
 
 ```swift
-let object = try await client.execute(SomeObjectRequest())
+import Foundation
+import Testing
+import Web
+import WebStub
+
+struct Article: Decodable, Sendable {
+   let title: String
+}
+
+struct APIError: Error, Decodable {
+   let message: String
+}
+
+@GET<Article, APIError>("articles/:id")
+struct ArticleRequest {
+   @Path let id: Int
+}
+
+private final class TestBundleToken { }
+
+@Test func loadArticle() async throws {
+   let bundle = Bundle(for: TestBundleToken.self)
+   let file = try #require(bundle.url(forResource: "Article", withExtension: "response"))
+   let client = StubbedWebClient()
+   let chain = await client.stubChain(for: ArticleRequest.self)
+   await chain.registerResponse(at: file)
+
+   let article = try await client.execute(ArticleRequest(id: 7))
+   #expect(article.title == "A guide to Swift")
+}
 ```
 
-That's it.
+In a Swift package, declare the file in the test target's `resources` array and use
+`Bundle.module` in place of `Bundle(for: TestBundleToken.self)`.
+
+The client selects a chain by request type. An `ArticleRequest` with a different `id` uses
+the same chain. For a file entry, the client builds the request with a `nil` base URL and
+processes the response using the request's validator and converters. For example, if the file
+contains a `404` status code and the body `{"message": "Article not found"}`, `execute(_:)`
+throws `APIError`.
+
+The client caches the first response it parses for each entry, including the original
+`URLRequest`. To load an edited file or capture a different request, reset the chain and
+register the file again. See <doc:TakeMoreControl>.

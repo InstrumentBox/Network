@@ -26,38 +26,42 @@
 
 import UIKit
 
-/// An error that is thrown when `JPEGImageBodyConverter` is failed.
+/// An error that can occur when encoding an image as JPEG.
 public enum JPEGImageBodyConverterError: Error {
-   /// Thrown when can't convert image to data.
+   /// UIKit couldn't encode the supplied image as JPEG.
    case cannotConvertToData(UIImage)
 }
 
-/// A body converter that take a jpeg image and converts it to a body data. The MIME type of a
-/// result is *image/jpeg*.
+/// Encodes a `UIImage` as JPEG data.
 ///
-/// - Note: This converter is only available on platforms that support `UIKit`.
+/// This converter is available on platforms that support UIKit.
 public struct JPEGImageBodyConverter: BodyConverter {
    private let compressionQuality: CGFloat
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `JPEGImageBodyConverter` with given parameters.
+   /// Creates a JPEG converter with the specified image quality.
    ///
    /// - Parameters:
-   ///   - compressionQuality: The quality of the resulting JPEG image, expressed as a value from
-   ///                         0.0 to 1.0. The value 0.0 represents the maximum compression
-   ///                         (or lowest quality) while the value 1.0 represents the least
-   ///                         compression (or best quality). Defaults to 1.0.
+   ///   - compressionQuality: A value from `0.0` for maximum compression to `1.0` for the
+   ///                         highest quality. The default is `1.0`.
    public init(compressionQuality: CGFloat = 1.0) {
       self.compressionQuality = compressionQuality
    }
 
    // MARK: - BodyConverter
 
+   /// The media type `image/jpeg`.
    public var contentType: String {
       "image/jpeg"
    }
 
+   /// Encodes an image as JPEG data.
+   ///
+   /// - Parameters:
+   ///   - body: The image to encode.
+   /// - Returns: The JPEG representation of the image.
+   /// - Throws:  `JPEGImageBodyConverterError.cannotConvertToData` if encoding fails.
    public func convert(_ body: UIImage) throws -> Data {
       guard let jpegData = body.jpegData(compressionQuality: compressionQuality) else {
          throw JPEGImageBodyConverterError.cannotConvertToData(body)

@@ -23,15 +23,20 @@
 //
 
 extension URLEncoder {
-   /// Encoding that encodes array key by appending an empty set of brackets to the key for every value.
+   /// Appends `[]` to the key for each array element, as in `tag[]=swift`.
    public struct BracketsArrayKeyEncoding: ArrayKeyEncoding {
       // MARK: - Init
 
-      /// Creates and returns new instance of `BracketsURLEncoderArrayKeyEncoding`.
+      /// Creates a strategy that appends brackets to array keys.
       public init() { }
 
       // MARK: - URLEncoderArrayKeyEncoding
 
+      /// Formats the key for one array element.
+      ///
+      /// - Parameters:
+      ///   - key: The array's parameter name.
+      /// - Returns: The key followed by `[]`.
       public func encode(_ key: String) -> String {
          return key + "[]"
       }

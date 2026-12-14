@@ -22,14 +22,21 @@
 //  THE SOFTWARE.
 //
 
-/// A response converter that returns nothing.
+/// Ignores the response and returns `Void`.
+///
+/// Use this converter when a successful request has no result to decode, such as an
+/// HTTP 204 response. The converter also accepts a nonempty body.
 public struct EmptyResponseConverter: ResponseConverter {
    // MARK: - Init
 
-   /// Creates and returns an instance of `EmptyResponseConverter`.
+   /// Creates a converter for requests that return `Void`.
    public init() { }
 
    // MARK: - ResponseConverter
 
+   /// Discards the response.
+   ///
+   /// - Parameters:
+   ///   - response: The HTTP response to ignore.
    public func convert(_ response: Response) throws { }
 }

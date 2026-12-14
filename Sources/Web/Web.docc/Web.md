@@ -1,7 +1,17 @@
 # ``Web``
 
-*Web* is a network library that provides abstractions to build service layer, e.g. Request, WebClient, 
-Converters, etc. Built on top of new concurrency model introduced in Swift 5.5.
+Describe HTTP requests in Swift and choose how to encode their bodies, validate responses,
+and decode results.
+
+## Overview
+
+A ``Request`` describes one operation, including the value you expect and the error the
+server can return. A ``WebClient`` executes it. Use `URLSessionWebClient` from `WebCore` to
+send requests to your server or `StubbedWebClient` from `WebStub` to run the same requests
+against local response files.
+
+Start with <doc:FirstRequest> to fetch and decode an article. For endpoints that need a
+custom HTTP method or URL, you can build the `URLRequest` yourself.
 
 ## Topics
 
@@ -10,88 +20,80 @@ Converters, etc. Built on top of new concurrency model introduced in Swift 5.5.
 - <doc:Installation>
 - <doc:FirstRequest>
 - <doc:MacrosRequestDeclaration>
-
 - ``Request``
-- ``NonAuthorizableRequest``
 - ``WebClient``
+- ``Response``
 
-- ``CONNECT(_:)``
-- ``DELETE(_:)``
+### HTTP Method Macros
+
 - ``GET(_:)``
-- ``HEAD(_:)``
-- ``OPTIONS(_:)``
-- ``PATCH(_:)``
 - ``POST(_:)``
 - ``PUT(_:)``
+- ``PATCH(_:)``
+- ``DELETE(_:)``
+- ``HEAD(_:)``
+- ``OPTIONS(_:)``
+- ``CONNECT(_:)``
 - ``TRACE(_:)``
+
+### Request Parameters and Authorization
 
 - ``Path()``
 - ``Path(_:)``
-
+- ``Query()``
+- ``Query(_:)``
 - ``Headers(_:)``
 - ``Header()``
 - ``Header(_:)``
-
-- ``Query()``
-- ``Query(_:)``
-
 - ``Body()``
 - ``Body(_:)``
-
+- ``RequestParameterError``
 - ``SkippedAuthorization()``
+- ``NonAuthorizableRequest``
 
-### Request
+### URL and Request Construction
 
 - <doc:CreateURLRequest>
-- <doc:ConvertBody>
-- <doc:Multipart>
-
+- ``Foundation``
 - ``Method``
 - ``URLConstructionError``
 - ``URLEncoder``
 - ``URLEncoderError``
 
+### Request Bodies
+
+- <doc:ConvertBody>
+- <doc:Multipart>
 - ``BodyConverter``
 - ``DataBodyConverter``
- - ``JPEGImageBodyConverter`` 
- - ``JPEGImageBodyConverterError`` 
- - ``PNGImageBodyConverter`` 
- - ``PNGImageBodyConverterError`` 
 - ``JSONEncoderBodyConverter``
 - ``JSONSerializationBodyConverter``
 - ``PropertyListEncoderBodyConverter``
 - ``StringBodyConverter``
 - ``StringBodyConverterError``
 - ``URLEncoderBodyConverter``
-
 - ``MultipartBodyConverter``
 - ``FormData``
 - ``BodyPart``
 
-- ``Foundation``
-
-### Response
-
-- ``Response``
+### Response Validation
 
 - <doc:ValidateResponse>
-
 - ``ResponseValidator``
+- ``StatusCodeContentTypeResponseValidator``
+- ``StatusCodeContentTypeResponseValidatorError``
 - ``ResponseValidationDisposition``
 - ``SuccessObjectResponseValidationDisposition``
 - ``ErrorObjectResponseValidationDisposition``
 - ``ValidationErrorResponseValidationDisposition``
-- ``StatusCodeContentTypeResponseValidator``
-- ``StatusCodeContentTypeResponseValidatorError``
+
+### Response Conversion
 
 - <doc:ConvertResponse>
-
 - ``ResponseConverter``
 - ``AsIsResponseConverter``
 - ``DataResponseConverter``
 - ``EmptyResponseConverter``
- - ``ImageResponseConverter`` 
- - ``ImageResponseConverterError`` 
 - ``JSONDecoderResponseConverter``
 - ``JSONSerializationResponseConverter``
 - ``JSONSerializationResponseConverterError``

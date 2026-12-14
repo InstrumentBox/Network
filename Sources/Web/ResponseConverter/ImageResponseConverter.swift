@@ -26,32 +26,37 @@
 
 import UIKit
 
-/// An error that is thrown when `ImageResponseConverter` failed.
+/// An error that can occur when decoding an image.
 public enum ImageResponseConverterError: Error {
-   /// Thrown if response body can't be converted to an image.
+   /// UIKit couldn't create an image from the response body.
    case cannotConvertToImage
 }
 
-/// A response converter that takes response body and converts it to an image.
-/// - Note: This converter is only available on platforms that support `UIKit`.
+/// Decodes the response body as a `UIImage`.
+///
+/// This converter is available on platforms that support UIKit.
 public struct ImageResponseConverter: ResponseConverter {
    private let scale: CGFloat
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `ImageResponseConverter` with a given parameter.
+   /// Creates an image converter with the specified scale.
    ///
    /// - Parameters:
-   ///   -  scale: The scale factor to assume when interpreting the image data. Applying a scale
-   ///             factor of 1.0 results in an image whose size matches the pixel-based dimensions
-   ///             of the image. Applying a different scale factor changes the size of the image
-   ///             as reported by the `size` property.
+   ///   - scale: The number of pixels per point. For example, a 200-pixel image is 100 points
+   ///            wide at a scale of `2.0`. The default is `1.0`.
    public init(scale: CGFloat = 1.0) {
       self.scale = scale
    }
    
    // MARK: - ResponseConverter
 
+   /// Decodes the response body at the selected scale.
+   ///
+   /// - Parameters:
+   ///   - response: The HTTP response containing the image data.
+   /// - Returns: The decoded image.
+   /// - Throws:  `ImageResponseConverterError.cannotConvertToImage` if decoding fails.
    public func convert(_ response: Response) throws -> UIImage {
       guard let image = UIImage(data: response.body, scale: scale) else {
          throw ImageResponseConverterError.cannotConvertToImage

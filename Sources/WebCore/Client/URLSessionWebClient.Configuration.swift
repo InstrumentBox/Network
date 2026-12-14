@@ -25,38 +25,36 @@
 import Foundation
 
 extension URLSessionWebClient {
-   /// A configuration object used to create `URLSessionWebClient`.
+   /// Settings for a web client and its underlying `URLSession`.
    ///
-   /// Configuration encapsulates configuration of underlying URL session and contains properties
-   /// `URSessionWebClient` uses to do its work.
-   ///
-   /// - Note: As `WebClient` is *NOT* intended to work with background URLSessions, it's not possible
-   ///         to create a background configuration.
+   /// Choose ``default`` or ``ephemeral`` and set the properties before creating the client.
+   /// The client retains this configuration. Avoid changing it while requests are in flight.
+   /// Background sessions are unsupported.
    public class Configuration: @unchecked Sendable {
-      /// Base URL that is used by web client.
+      /// The base URL the client passes to each request's `toURLRequest(with:)` method.
       ///
-      /// If you use `URL(path:baseURL) throws` initializer provided by this library and your base
-      /// URL contains path, you probably should end it with `/` as this initializer uses relative URL
-      /// mechanism.
-      ///
-      /// Example
-      ///
-      /// ```swift
-      /// configuration.baseURL = URL(string: "https://api.myservice.com/v1/")
-      /// ```
+      /// To keep a path prefix, end the base URL with a slash and use a relative request path.
+      /// For example, `articles` resolves to `https://api.example.com/v1/articles` with a base URL
+      /// of `https://api.example.com/v1/`. The default is `nil`.
       public var baseURL: URL?
 
-      /// An object that will be used to authorize each request sent by a web client.
+      /// The authorizer that supplies credentials before the client sends a request.
+      ///
+      /// The default is `nil`. See <doc:AuthorizeRequest>.
       public var requestAuthorizer: (any RequestAuthorizer)?
 
-      /// A set of handlers to process URL authentication challenge. The first handler that can handle
-      /// challenge will be used.
+      /// The handlers for session-level authentication challenges, in priority order.
+      ///
+      /// The first handler that accepts a challenge determines the result. If no handler
+      /// accepts it, `URLSession` uses its default behavior. See <doc:EvaluateServerTrust>.
       public var urlAuthenticationHandlers: [any URLAuthenticationHandler]?
 
-      /// Handler that will be used to receive 2FA challenges.
+      /// The handler that checks responses for a second authentication step before validation.
+      ///
+      /// The default is `nil`. See <doc:Handle2FAChallenge>.
       public var twoFactorAuthenticationHandler: (any TwoFactorAuthenticationHandler)?
 
-      /// Configuration of underlying `URLSession` object.
+      /// The settings that `URLSession` copies when the client creates the session.
       public let sessionConfiguration: URLSessionConfiguration
 
       // MARK: - Init
@@ -67,12 +65,12 @@ extension URLSessionWebClient {
       
       // MARK: - Predefined
 
-      /// A configuration that uses default URL session configuration.
+      /// A new configuration that uses the system's default URL session settings.
       public static var `default`: Configuration {
          Configuration(sessionConfiguration: .default)
       }
 
-      /// A configuration that uses ephemeral URL session configuration.
+      /// A new configuration that keeps caches, cookies, and credentials in memory.
       public static var ephemeral: Configuration {
          Configuration(sessionConfiguration: .ephemeral)
       }

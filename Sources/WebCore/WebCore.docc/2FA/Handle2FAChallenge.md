@@ -1,114 +1,94 @@
-# Handle 2FA Challenge
+# Handle Two-Factor Authentication
 
-Read how to handle and interact with 2FA challenges.
+Ask the user for a one-time code and resend the request with the code in an HTTP header.
 
-## Overview
+## Recognize a Challenge
 
-Two factor authentication is an authentication method that allows to improve security of your 
-app. In our apps we usually use one-time passwords sent to a user via text messages or e-mails. The
-*WebCore* library provides you with functionality to handle these challenges in one place.
+Use ``TwoFactorAuthenticationHandler`` when your API expects the client to repeat the same
+request to verify a code. The client calls `responseRequiresTwoFactorAuthentication(_:)`
+before it validates the response. If you return `true`, the client calls `handle(_:)` and
+waits for you to finish the challenge.
 
-##### Note:
-
-This functionality is intended to handle challenges when you need to re-send request to get one-time
-password one more time and send the same request but with additional header field to authenticate
-challenge.
-
-### Implement Handler
-
-To handle 2FA challenges, *WebCore* library provides you with a `TwoFactorAuthenticationHandler` 
-protocol you need to implement.
+In this example the API signals a challenge with HTTP 401 and the header
+`X-Code-Required: 1`. The JSON body contains a masked destination such as
+`{"destination":"***-1234"}`. A 401 without that header goes through normal validation.
 
 ```swift
-class My2FAHandler: TwoFactorAuthenticationHandler { }
-```
+import Foundation
+import Web
+import WebCore
 
-This protocol has two required methods you need to implement. The first one responds for checking a
-response if it requires 2FA. Let's say your server returns status code if 600 2FA is required.
+private struct ChallengeDetails: Decodable, Sendable {
+   let destination: String
+}
 
-```swift
-class My2FAHandler: TwoFactorAuthenticationHandler { 
+final class CodeHandler: TwoFactorAuthenticationHandler {
+   typealias Prompt = @MainActor @Sendable (String) async -> String?
+
+   private let prompt: Prompt
+
+   init(prompt: @escaping Prompt) {
+      self.prompt = prompt
+   }
+
    func responseRequiresTwoFactorAuthentication(_ response: Response) -> Bool {
-      response.statusCode == 600
+      response.statusCode == 401 && response.headers.contains {
+         $0.key.lowercased() == "x-code-required" && $0.value == "1"
+      }
    }
-}
-```
 
-The second method is the point where you can present UI to a user.
-
-```swift
-class My2FAHandler: TwoFactorAuthenticationHandler {
-   ...
-
-   func handle(_ challenge: TwoFactorAuthenticationChallenge) { }
-}
-```
-
-A server may return you some data about 2FA challenge so you need to get this data.
-
-```swift
-@MainActor
-func handle(_ challenge: TwoFactorAuthenticationChallenge) {
-   do {
-      let props = try await challenge.convertedResponse(using: JSONDecoderResponseConverter<TwoFAProps>()) 
-   } catch {
-      await challenge.complete(with: error)
-   }
-}
-```
-
-Now you can present a view controller to a user.
-
-```swift
-@MainActor
-func handle(_ challenge: TwoFactorAuthenticationChallenge) {
-   ...
-   let controller = TwoFAViewController(
-      props: props, 
-      onCancel: { [weak self] in
-         self?.cancel(challenge)
-      }, 
-      onRefresh: {
-         try await challenge.refresh()
-      },
-      onAuthenticate: { [weak self] code in
-         let header = Header(name: "X-2FA-HEADER", value: code)
+   func handle(_ challenge: TwoFactorAuthenticationChallenge) {
+      Task {
          do {
-            try await challenge.authenticate(with: header)
-            self?.complete(challenge, with: nil)
+            let details = try await challenge.convertedResponse(
+               using: JSONDecoderResponseConverter<ChallengeDetails>()
+            )
+            guard let code = await prompt(details.destination) else {
+               await challenge.cancel()
+               return
+            }
+
+            try await challenge.authenticate(headerName: "X-Code", headerValue: code)
+            await challenge.complete()
          } catch {
-            self?.complete(challenge, with: error)
+            await challenge.complete(with: error)
          }
       }
-   )
-   presentingViewController.present(controller, animated: true)
-}
-
-@MainActor
-func cancel(_ challenge: TwoFactorAuthenticationChallenge) {
-   presentingViewController.dismiss(animated: true) {
-      Task {
-         await challenge.cancel()
-      }
-   }
-}
-
-@MainActor
-func complete(_ challenge: TwoFactorAuthenticationChallenge, with error: Error?) {
-   presentingViewController.dismiss(animated: true) {
-      Task {
-         await challenge.complete(with: error)
-      }
    }
 }
 ```
 
-Finally, set the handler to a web client configuration.
+## Connect the Handler to Your UI
+
+Pass a closure that displays the destination and asks for the code on the main actor.
+Return `nil` if the user dismisses the prompt.
 
 ```swift
-let config: URLSessionWebClient.Configuration = .default
-config.twoFactorAuthenticationHandler = My2FAHandler(presentingViewController: controller)
+func makeClient(prompt: @escaping CodeHandler.Prompt) -> URLSessionWebClient {
+   let configuration: URLSessionWebClient.Configuration = .default
+   configuration.baseURL = URL(string: "https://api.example.com/")
+   configuration.twoFactorAuthenticationHandler = CodeHandler(prompt: prompt)
+   return URLSessionWebClient(configuration: configuration)
+}
 ```
 
-That's it! Now you don't have to worry about 2FA challenges for particular requests. They will 
-be handled automatically.
+## Finish Every Challenge
+
+The call to `execute(_:)` stays suspended until you finish the challenge. Call one of the
+following methods on every path through your handler.
+
+- `complete()` passes the latest response to the request's validator. The client then
+  converts the response or throws the resulting error.
+- `complete(with:)` passes your error to the caller.
+- `cancel()` makes `execute(_:)` throw ``TwoFactorAuthenticationChallengeError/cancelled``.
+
+A successful call to `authenticate(headerName:headerValue:)` means the server responded.
+The server can still reject the code. To let the user try again, inspect
+`await challenge.responseStatusCode` before calling `complete()`. The client calls the
+handler only for the initial response.
+
+If the API issues a new code when you repeat a request, use `try await challenge.refresh()`.
+Both `refresh()` and `authenticate(headerName:headerValue:)` reuse the request from the
+latest response. Each authentication attempt appends a header value, so an earlier code
+can carry over to the next attempt. Check that your API accepts this behavior before
+offering retries.

@@ -24,42 +24,26 @@
 
 import Foundation
 
+/// An error that occurs when resolving a request URL.
 public enum URLConstructionError: Error, Equatable {
-   /// Thrown when path or base URL contains anything that's can't be accepted as input to make URL.
+   /// Foundation couldn't construct a URL from the supplied path and base URL.
    ///
    /// - Parameters:
-   ///   - path: Path string which is used to construct URL.
-   ///   - baseURL: A URL `path` is related to.
+   ///   - path: The path or absolute URL string.
+   ///   - baseURL: The base URL used to resolve a relative path.
    case cannotConstructURL(path: String, baseURL: URL?)
 }
 
 extension URL {
-   /// Creates and returns URL that consists of concatenated `path` and `baseURL`.
+   /// Resolves a path against an optional base URL.
    ///
-   /// This initializer works with relative URL mechanism so the result depends on whether you start
-   /// your path with `/` or not and whether you end your base URL with `/` or not.
-   ///
-   /// Examples:
-   ///
-   /// ```swift
-   /// path = "path/to/resource"
-   /// baseURL = "https://api.myservice.com/v1/group/"
-   /// completeURL = "https://apy.myservice.com/v1/group/path/to/resource"
-   ///
-   ///
-   /// path = "/path/to/resource"
-   /// baseURL = "https://api.myservice.com/v1/group/"
-   /// completeURL = "https://apy.myservice.com/path/to/resource"
-   ///
-   ///
-   /// path = "path/to/resource"
-   /// baseURL = "https://api.myservice.com/v1/group"
-   /// completeURL = "https://apy.myservice.com/v1/path/to/resource"
-   /// ```
+   /// A relative path such as `articles/42` keeps the prefix in `https://api.example.com/v1/`.
+   /// A leading slash replaces the base path. An absolute HTTP URL supplies its own host.
    ///
    /// - Parameters:
-   ///   - path: A string which will be added to base URL.
-   ///   - baseURL: A base URL of service web client works with.
+   ///   - path: A relative path or an absolute URL string.
+   ///   - baseURL: The URL to resolve a relative path against, or `nil` to use the path alone.
+   /// - Throws: ``URLConstructionError`` if Foundation can't construct the URL.
    public init(path: String, baseURL: URL?) throws {
       let isPathCompleteURL = path.range(of: "://") != nil
 
@@ -73,35 +57,18 @@ extension URL {
       self = completeURL
    }
 
-   /// Creates and returns URL that consists of concatenated `path`, `baseURL`, and percent encoded
-   /// `query` using `URLEncoder`.
+   /// Resolves a path and appends percent-encoded query items.
    ///
-   /// This initializer works with relative URL mechanism so the result depends on whether you start
-   /// your path with `/` or not and whether you end your base URL with `/` or not.
-   ///
-   /// Examples:
-   ///
-   /// ```swift
-   /// path = "path/to/resource"
-   /// baseURL = "https://api.myservice.com/v1/group/"
-   /// completeURL = "https://apy.myservice.com/v1/group/path/to/resource"
-   ///
-   ///
-   /// path = "/path/to/resource"
-   /// baseURL = "https://api.myservice.com/v1/group/"
-   /// completeURL = "https://apy.myservice.com/path/to/resource"
-   ///
-   ///
-   /// path = "path/to/resource"
-   /// baseURL = "https://api.myservice.com/v1/group"
-   /// completeURL = "https://apy.myservice.com/v1/path/to/resource"
-   /// ```
+   /// Existing query items stay in place. The initializer appends the new items even when a
+   /// name already occurs in the path. For examples, see <doc:CreateURLRequest>.
    ///
    /// - Parameters:
-   ///   - path: A string which will be added to base URL.
-   ///   - baseURL: A base URL of service web client works with.
-   ///   - query: Query parameters that will be added to URL.
-   ///   - encoder: URLEncoder that will be used to encode query parameters.
+   ///   - path: A relative path or an absolute URL string, optionally including a query.
+   ///   - baseURL: The URL to resolve a relative path against, or `nil` to use the path alone.
+   ///   - query: The unescaped names and values to add to the query.
+   ///   - encoder: The encoder to use for the new query items.
+   /// - Throws: ``URLEncoderError`` if a query item can't be encoded, or ``URLConstructionError``
+   ///           if Foundation can't construct the URL.
    public init(
       path: String,
       baseURL: URL?,

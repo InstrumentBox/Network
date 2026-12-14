@@ -23,13 +23,13 @@
 //
 
 extension URLEncoder {
-   /// Encoding to apply to bool values.
+   /// A strategy for representing Boolean values in a query or form body.
    public protocol BoolEncoding: Sendable {
-      /// Encodes and returns a given value.
+      /// Formats a Boolean value for use in a query or form body.
       ///
       /// - Parameters:
-      ///   - bool: Value to be encoded.
-      /// - Returns: Encoded value.
+      ///   - bool: The value to encode.
+      /// - Returns: A string that can appear directly in a query without further escaping.
       func encode(_ bool: Bool) -> String
    }
 }

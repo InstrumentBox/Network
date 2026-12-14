@@ -24,28 +24,36 @@
 
 import Foundation
 
-/// A body converter that takes `Any` object and uses `JSONSerialization` to convert an object to a
-/// body data. The MIME type of a result is *application/json*.
+/// Serializes a JSON value using Foundation's `JSONSerialization`.
+///
+/// By default, pass a valid JSON array or dictionary. Use `.fragmentsAllowed` to send a
+/// top-level scalar such as a number or a string.
 public struct JSONSerializationBodyConverter: BodyConverter {
    private let options: JSONSerialization.WritingOptions
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `JSONSerializationBodyConverter` with given options.
+   /// Creates a converter with the specified JSON writing options.
    ///
    /// - Parameters:
-   ///   - options: Options for creating the JSON data. See `JSONSerialization.WritingOptions`
-   ///              for possible values.
+   ///   - options: Options to pass to `JSONSerialization`. Defaults to an empty set.
    public init(options: JSONSerialization.WritingOptions = []) {
       self.options = options
    }
 
    // MARK: - ResponseConverter
 
+   /// The media type `application/json`.
    public var contentType: String {
       "application/json"
    }
 
+   /// Serializes the body as JSON.
+   ///
+   /// - Parameters:
+   ///   - body: A JSON value compatible with the converter's writing options.
+   /// - Returns: The serialized JSON data.
+   /// - Throws:  Any error that `JSONSerialization` throws while writing the data.
    public func convert(_ body: any Sendable) throws -> Data {
       try JSONSerialization.data(withJSONObject: body, options: options)
    }

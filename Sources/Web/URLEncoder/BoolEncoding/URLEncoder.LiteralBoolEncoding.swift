@@ -23,15 +23,20 @@
 //
 
 extension URLEncoder {
-   /// Encoding that encodes bool value as `true` or `false` literal.
+   /// Writes Boolean values as `true` and `false`.
    public struct LiteralBoolEncoding: BoolEncoding {
       // MARK: - Init
 
-      /// Creates and returns new instance of `LiteralURLEncoderBoolEncoding`.
+      /// Creates a strategy that uses Boolean literals.
       public init() { }
 
       // MARK: - URLEncoderBoolEncoding
 
+      /// Formats a Boolean value for a query or form body.
+      ///
+      /// - Parameters:
+      ///   - bool: The value to encode.
+      /// - Returns: `"true"` or `"false"`.
       public func encode(_ bool: Bool) -> String {
          return bool ? "true" : "false"
       }

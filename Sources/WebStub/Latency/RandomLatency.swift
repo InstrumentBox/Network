@@ -25,22 +25,27 @@
 import Foundation
 import Web
 
-/// Latency that uses random value in some range every time request is executed.
+/// A delay chosen at random each time the client uses a file response.
 public final class RandomLatency: Latency {
    private let range: ClosedRange<TimeInterval>
 
    // MARK: - Init
    
-   /// Creates and returns an instance of `RandomLatency` with given range.
+   /// Creates a policy that samples delays from a closed range.
    ///
    /// - Parameters:
-   ///   - range: Minimum and maximum values between which latency's value should be.
+   ///   - range: The range of delays in seconds. Use finite, nonnegative bounds.
    public init(range: ClosedRange<TimeInterval>) {
       self.range = range
    }
 
    // MARK: - Latency
 
+   /// Chooses a new delay for the request.
+   ///
+   /// - Parameters:
+   ///   - request: The request being executed.
+   /// - Returns: A random number of seconds in the configured range.
    public func value(for request: some Request) -> TimeInterval {
       .random(in: range)
    }

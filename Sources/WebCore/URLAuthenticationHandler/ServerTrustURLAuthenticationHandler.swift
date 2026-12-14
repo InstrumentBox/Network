@@ -24,29 +24,42 @@
 
 import Foundation
 
-/// A handler that processes server trust url authentication challenge.
+/// A session authentication handler that selects a server trust policy by hostname.
+///
+/// This handler accepts every server trust challenge. Register all host policies with the
+/// same handler because the client stops at the first handler that accepts a challenge.
 public final class ServerTrustURLAuthenticationHandler: URLAuthenticationHandler {
    private let serverTrustPolicies: [String: any ServerTrustPolicy]
 
    // MARK: - Init
    
-   /// Creates and returns a new instance if `ServerTrustURLAuthenticationHandler` with a given
-   /// parameter.
+   /// Creates a server trust handler with host-specific policies.
    ///
    /// - Parameters:
-   ///   - serverTrustPolicies: The dictionary of policies mapped to a particular host. Map policy
-   ///                          to `*` if you want to use this policy for each host, for which
-   ///                          separate policy is not specified.
+   ///   - serverTrustPolicies: Policies keyed by exact hostname. Use `"*"` as a fallback for
+   ///                          hosts without a specific policy.
    public init(serverTrustPolicies: [String: any ServerTrustPolicy]) {
       self.serverTrustPolicies = serverTrustPolicies
    }
 
    // MARK: - URLAuthenticationHandler
 
+   /// Checks the challenge's authentication method.
+   ///
+   /// - Parameters:
+   ///   - challenge: The authentication challenge from the session.
+   /// - Returns: `true` for a server trust challenge, even if the host has no matching policy.
    public func canHandleChallenge(_ challenge: URLAuthenticationChallenge) -> Bool {
       challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust
    }
 
+   /// Evaluates the server with the host's policy or the fallback policy.
+   ///
+   /// - Parameters:
+   ///   - challenge: The server trust challenge from the session.
+   /// - Returns: A trust credential if the policy accepts the server, or a cancellation if
+   ///            it rejects the server. If the challenge has no trust object or no policy
+   ///            matches, the session uses its default handling.
    public func handleChallenge(_ challenge: URLAuthenticationChallenge) async -> (
       URLSession.AuthChallengeDisposition,
       URLCredential?

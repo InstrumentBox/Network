@@ -24,8 +24,7 @@
 
 import Foundation
 
-/// A response converter that uses `PropertyListDecoder` to convert response body to some
-/// `Decodable` object.
+/// Decodes a property list in the response body into a `Decodable` value.
 public struct PropertyListDecoderResponseConverter<
    ConvertedResponse: Decodable & Sendable
 >: ResponseConverter {
@@ -33,18 +32,22 @@ public struct PropertyListDecoderResponseConverter<
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `PropertyListDecoderResponseConverter` with a given
-   /// decoder.
+   /// Creates a property list response converter.
    ///
    /// - Parameters:
-   ///   -  decoder: `PropertyListDecoder` that is used to convert response body to some object.
-   ///               Defaults to `PropertyListDecoder()`.
+   ///   - decoder: The decoder to use. Defaults to `PropertyListDecoder()`.
    public init(decoder: PropertyListDecoder = PropertyListDecoder()) {
       self.decoder = decoder
    }
 
    // MARK: - ResponseConverter
 
+   /// Decodes the property list in the response body.
+   ///
+   /// - Parameters:
+   ///   - response: The HTTP response containing the property list.
+   /// - Returns: The decoded value.
+   /// - Throws:  The decoder's error if decoding fails.
    public func convert(_ response: Response) throws -> ConvertedResponse {
       try decoder.decode(ConvertedResponse.self, from: response.body)
    }

@@ -1,40 +1,86 @@
-# Convert Body
+# Encode a Request Body
 
-Read what is body converter, how to use them and how to create your own.
+Choose a body converter that produces the bytes and media type your server expects.
 
-## Overview
+## Send JSON
 
-The body converter is an object that takes some other object, data from which you want send to a 
-server, and converts it to the binary representation that can be used by an HTTP.
+A ``BodyConverter`` encodes a Swift value as `Data` and supplies the request's `Content-Type`
+header. When you pass a body and converter to `URLRequest`, the initializer adds that header
+for you. Leave it out of the `headers` dictionary to avoid sending it twice.
 
-Usually you use body converters when you create instances of URLRequests as described in the 
-<doc:CreateURLRequest> article. The library provides you with the following body converters
-
-- `DataBodyConverter`
-- `JSONEncoderBodyConverter`
-- `JSONSerializationBodyConverter`
-- `PropertyListEncoderBodyConverter`
-- `StringBodyConverter`
-- `URLEncoderBodyConverter`
-
-On platforms where `UIKit` is available you can use `JPEGImageBodyConverter` and 
-`PNGImageBodyConverter`.
-
-For more information please read related symbols in topics.
-
-## Create Your Own
-
-If you need to convert some object that can't be converted by provided converters, you can create
-your own body converter. Here's the example how you can do this:
+Suppose your API expects a field named `display_name`. Configure a `JSONEncoder` to convert
+the Swift property name `displayName` to snake case.
 
 ```swift
-struct MyOwnBodyConverter: BodyConverter {
-   var contentType: String {
-      // Return appropriate content type here
-   }
-    
-   func convert(_ body: MyCustomObject) throws -> Data {
-      // Convert object to data here
-   }
+import Foundation
+import Web
+
+struct Profile: Encodable, Sendable {
+   let displayName: String
+}
+
+func updateProfile(_ profile: Profile, at url: URL) throws -> URLRequest {
+   let encoder = JSONEncoder()
+   encoder.keyEncodingStrategy = .convertToSnakeCase
+   return try URLRequest(
+      url: url,
+      method: .put,
+      body: profile,
+      converter: JSONEncoderBodyConverter(encoder: encoder)
+   )
 }
 ```
+
+Passing `Profile(displayName: "Ana")` sends `{"display_name":"Ana"}` with the media type
+`application/json`. If encoding fails, the initializer throws the encoder's error.
+
+## Choose a Converter
+
+Use the same converters when you declare a request with `@Body` or build a `URLRequest` by hand.
+
+| Input                                | Converter                            |
+|--------------------------------------|--------------------------------------|
+| An `Encodable` value for a JSON API  | ``JSONEncoderBodyConverter``         |
+| A JSON array or dictionary           | ``JSONSerializationBodyConverter``   |
+| An `Encodable` value for a plist     | ``PropertyListEncoderBodyConverter`` |
+| Plain text                           | ``StringBodyConverter``              |
+| Bytes with a known media type        | ``DataBodyConverter``                |
+| URL-encoded form fields              | ``URLEncoderBodyConverter``          |
+| A list of parts, such as form fields | ``MultipartBodyConverter``           |
+
+On platforms with UIKit, use `JPEGImageBodyConverter` or `PNGImageBodyConverter` to encode a
+`UIImage`. To upload a file alongside other fields, see <doc:Multipart>.
+
+## Write a Custom Converter
+
+If an endpoint expects one JSON record per line, encode each record separately and append a
+newline. The parameter type of `convert(_:)` determines which values the converter accepts.
+
+```swift
+struct ProfileBatchConverter: BodyConverter {
+   let contentType = "application/x-ndjson"
+
+   func convert(_ body: [Profile]) throws -> Data {
+      let encoder = JSONEncoder()
+      encoder.keyEncodingStrategy = .convertToSnakeCase
+      var data = Data()
+      for profile in body {
+         data.append(try encoder.encode(profile))
+         data.append(0x0A)
+      }
+      return data
+   }
+}
+
+struct APIError: Error, Decodable {
+   let message: String
+}
+
+@POST<Void, APIError>("profiles/batch")
+struct UploadProfiles {
+   @Body(ProfileBatchConverter())
+   let profiles: [Profile]
+}
+```
+
+For more ways to configure `@Body`, see <doc:MacrosRequestDeclaration>.

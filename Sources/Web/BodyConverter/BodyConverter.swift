@@ -24,20 +24,22 @@
 
 import Foundation
 
-/// A protocol you need to conform your object to use it as body converter when you create a new
-/// request.
+/// Encodes a value as an HTTP request body and supplies its media type.
+///
+/// A request uses the same converter for the body bytes and the `Content-Type` header.
+/// See <doc:ConvertBody> for examples.
 public protocol BodyConverter<Body>: Sendable {
-   /// A type of object body converter works with.
+   /// The type of value this converter accepts.
    associatedtype Body: Sendable
 
-   /// A MIME type that will be set as value of *Content-Type* header of request.
+   /// The `Content-Type` header value for a request or multipart field.
    var contentType: String { get }
 
-   /// Does the conversion from a body object to a body data.
+   /// Encodes a value for a request or multipart field.
    ///
    /// - Parameters:
-   ///   - body: A body object to convert to a body data.
-   /// - Returns: Body data to set to a request's body.
-   /// - Throws: An error that occurred during body conversion.
+   ///   - body: The value to encode.
+   /// - Returns: The encoded bytes.
+   /// - Throws:  An error if the converter can't encode the value.
    func convert(_ body: Body) throws -> Data
 }

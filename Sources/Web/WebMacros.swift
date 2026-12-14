@@ -22,23 +22,27 @@
 //  THE SOFTWARE.
 //
 
-/// An error thrown when request parameter names can only be checked at runtime.
+/// A duplicate parameter name detected while building a request.
+///
+/// The macro checks literal names at compile time. If a name depends on an expression,
+/// the generated `toURLRequest(with:)` method checks it before sending the request.
 public enum RequestParameterError: Error, Equatable {
    /// The query already contains an item with the given name.
    case duplicateQueryItem(String)
 
-   /// The request already contains a header with the given case-insensitive name.
+   /// A header with the same name already exists. The comparison ignores case.
    case duplicateHeader(String)
 }
 
-/// Generates conformance to a ``Request`` protocol and uses *CONNECT* HTTP method.
+/// Generates a ``Request`` conformance that uses the HTTP `CONNECT` method.
+///
+/// Apply this macro to a struct or class. See <doc:MacrosRequestDeclaration> for examples.
 ///
 /// - Parameters:
-///   - SuccessObject: A type of object which will be returned if network call will succeed with
-///                    successful status code.
-///   - ErrorObject: A type of error object which will be thrown if network call will succeed with
-///                  unsuccessful status code. Type of `ErrorObject` MUST conform to `Error`.
-///   - path: A path string that is used to construct URL.
+///   - SuccessObject: The `Sendable` type the client returns on success.
+///   - ErrorObject: The `Error` type the client throws for an API error.
+///   - path: A relative path or absolute URL. Use a string literal with placeholders
+///           such as `articles/:id` when you supply values with `@Path`.
 @attached(
    extension,
    conformances: Request,
@@ -54,15 +58,15 @@ public macro CONNECT<SuccessObject, ErrorObject>(_ path: String) = #externalMacr
    type: "RequestMacro"
 )
 
-/// Generates conformance to a ``Request`` protocol and uses *DELETE* HTTP method.
+/// Generates a ``Request`` conformance that uses the HTTP `DELETE` method.
+///
+/// Apply this macro to a struct or class. See <doc:MacrosRequestDeclaration> for examples.
 ///
 /// - Parameters:
-///   - SuccessObject: A type of object which will be returned if network call will succeed with
-///                    successful status code.
-///   - ErrorObject: A type of error object which will be thrown if network call will succeed with
-///                  unsuccessful status code. Type of `ErrorObject` MUST conform to `Error`.
-///   - path: A path string that is used to construct URL. It may have variables that begin with
-///           colon, e.g. `path/:to/resource`.
+///   - SuccessObject: The `Sendable` type the client returns on success.
+///   - ErrorObject: The `Error` type the client throws for an API error.
+///   - path: A relative path or absolute URL. Use a string literal with placeholders
+///           such as `articles/:id` when you supply values with `@Path`.
 @attached(
    extension,
    conformances: Request,
@@ -78,15 +82,15 @@ public macro DELETE<SuccessObject, ErrorObject>(_ path: String) = #externalMacro
    type: "RequestMacro"
 )
 
-/// Generates conformance to a ``Request`` protocol and uses *GET* HTTP method.
+/// Generates a ``Request`` conformance that uses the HTTP `GET` method.
+///
+/// Apply this macro to a struct or class. See <doc:MacrosRequestDeclaration> for examples.
 ///
 /// - Parameters:
-///   - SuccessObject: A type of object which will be returned if network call will succeed with
-///                    successful status code.
-///   - ErrorObject: A type of error object which will be thrown if network call will succeed with
-///                  unsuccessful status code. Type of `ErrorObject` MUST conform to `Error`.
-///   - path: A path string that is used to construct URL. It may have variables that begin with
-///           colon, e.g. `path/:to/resource`.
+///   - SuccessObject: The `Sendable` type the client returns on success.
+///   - ErrorObject: The `Error` type the client throws for an API error.
+///   - path: A relative path or absolute URL. Use a string literal with placeholders
+///           such as `articles/:id` when you supply values with `@Path`.
 @attached(
    extension,
    conformances: Request,
@@ -102,15 +106,15 @@ public macro GET<SuccessObject, ErrorObject>(_ path: String) = #externalMacro(
    type: "RequestMacro"
 )
 
-/// Generates conformance to a ``Request`` protocol and uses *HEAD* HTTP method.
+/// Generates a ``Request`` conformance that uses the HTTP `HEAD` method.
+///
+/// Apply this macro to a struct or class. See <doc:MacrosRequestDeclaration> for examples.
 ///
 /// - Parameters:
-///   - SuccessObject: A type of object which will be returned if network call will succeed with
-///                    successful status code.
-///   - ErrorObject: A type of error object which will be thrown if network call will succeed with
-///                  unsuccessful status code. Type of `ErrorObject` MUST conform to `Error`.
-///   - path: A path string that is used to construct URL. It may have variables that begin with
-///           colon, e.g. `path/:to/resource`.
+///   - SuccessObject: The `Sendable` type the client returns on success.
+///   - ErrorObject: The `Error` type the client throws for an API error.
+///   - path: A relative path or absolute URL. Use a string literal with placeholders
+///           such as `articles/:id` when you supply values with `@Path`.
 @attached(
    extension,
    conformances: Request,
@@ -126,15 +130,15 @@ public macro HEAD<SuccessObject, ErrorObject>(_ path: String) = #externalMacro(
    type: "RequestMacro"
 )
 
-/// Generates conformance to a ``Request`` protocol and uses *OPTIONS* HTTP method.
+/// Generates a ``Request`` conformance that uses the HTTP `OPTIONS` method.
+///
+/// Apply this macro to a struct or class. See <doc:MacrosRequestDeclaration> for examples.
 ///
 /// - Parameters:
-///   - SuccessObject: A type of object which will be returned if network call will succeed with
-///                    successful status code.
-///   - ErrorObject: A type of error object which will be thrown if network call will succeed with
-///                  unsuccessful status code. Type of `ErrorObject` MUST conform to `Error`.
-///   - path: A path string that is used to construct URL. It may have variables that begin with
-///           colon, e.g. `path/:to/resource`.
+///   - SuccessObject: The `Sendable` type the client returns on success.
+///   - ErrorObject: The `Error` type the client throws for an API error.
+///   - path: A relative path or absolute URL. Use a string literal with placeholders
+///           such as `articles/:id` when you supply values with `@Path`.
 @attached(
    extension,
    conformances: Request,
@@ -150,15 +154,15 @@ public macro OPTIONS<SuccessObject, ErrorObject>(_ path: String) = #externalMacr
    type: "RequestMacro"
 )
 
-/// Generates conformance to a ``Request`` protocol and uses *PATCH* HTTP method.
+/// Generates a ``Request`` conformance that uses the HTTP `PATCH` method.
+///
+/// Apply this macro to a struct or class. See <doc:MacrosRequestDeclaration> for examples.
 ///
 /// - Parameters:
-///   - SuccessObject: A type of object which will be returned if network call will succeed with
-///                    successful status code.
-///   - ErrorObject: A type of error object which will be thrown if network call will succeed with
-///                  unsuccessful status code. Type of `ErrorObject` MUST conform to `Error`.
-///   - path: A path string that is used to construct URL. It may have variables that begin with
-///           colon, e.g. `path/:to/resource`.
+///   - SuccessObject: The `Sendable` type the client returns on success.
+///   - ErrorObject: The `Error` type the client throws for an API error.
+///   - path: A relative path or absolute URL. Use a string literal with placeholders
+///           such as `articles/:id` when you supply values with `@Path`.
 @attached(
    extension,
    conformances: Request,
@@ -174,15 +178,15 @@ public macro PATCH<SuccessObject, ErrorObject>(_ path: String) = #externalMacro(
    type: "RequestMacro"
 )
 
-/// Generates conformance to a ``Request`` protocol and uses *POST* HTTP method.
+/// Generates a ``Request`` conformance that uses the HTTP `POST` method.
+///
+/// Apply this macro to a struct or class. See <doc:MacrosRequestDeclaration> for examples.
 ///
 /// - Parameters:
-///   - SuccessObject: A type of object which will be returned if network call will succeed with
-///                    successful status code.
-///   - ErrorObject: A type of error object which will be thrown if network call will succeed with
-///                  unsuccessful status code. Type of `ErrorObject` MUST conform to `Error`.
-///   - path: A path string that is used to construct URL. It may have variables that begin with
-///           colon, e.g. `path/:to/resource`.
+///   - SuccessObject: The `Sendable` type the client returns on success.
+///   - ErrorObject: The `Error` type the client throws for an API error.
+///   - path: A relative path or absolute URL. Use a string literal with placeholders
+///           such as `articles/:id` when you supply values with `@Path`.
 @attached(
    extension,
    conformances: Request,
@@ -198,15 +202,15 @@ public macro POST<SuccessObject, ErrorObject>(_ path: String) = #externalMacro(
    type: "RequestMacro"
 )
 
-/// Generates conformance to a ``Request`` protocol and uses *PUT* HTTP method.
+/// Generates a ``Request`` conformance that uses the HTTP `PUT` method.
+///
+/// Apply this macro to a struct or class. See <doc:MacrosRequestDeclaration> for examples.
 ///
 /// - Parameters:
-///   - SuccessObject: A type of object which will be returned if network call will succeed with
-///                    successful status code.
-///   - ErrorObject: A type of error object which will be thrown if network call will succeed with
-///                  unsuccessful status code. Type of `ErrorObject` MUST conform to `Error`.
-///   - path: A path string that is used to construct URL. It may have variables that begin with
-///           colon, e.g. `path/:to/resource`.
+///   - SuccessObject: The `Sendable` type the client returns on success.
+///   - ErrorObject: The `Error` type the client throws for an API error.
+///   - path: A relative path or absolute URL. Use a string literal with placeholders
+///           such as `articles/:id` when you supply values with `@Path`.
 @attached(
    extension,
    conformances: Request,
@@ -222,15 +226,15 @@ public macro PUT<SuccessObject, ErrorObject>(_ path: String) = #externalMacro(
    type: "RequestMacro"
 )
 
-/// Generates conformance to a ``Request`` protocol and uses *TRACE* HTTP method.
+/// Generates a ``Request`` conformance that uses the HTTP `TRACE` method.
+///
+/// Apply this macro to a struct or class. See <doc:MacrosRequestDeclaration> for examples.
 ///
 /// - Parameters:
-///   - SuccessObject: A type of object which will be returned if network call will succeed with
-///                    successful status code.
-///   - ErrorObject: A type of error object which will be thrown if network call will succeed with
-///                  unsuccessful status code. Type of `ErrorObject` MUST conform to `Error`.
-///   - path: A path string that is used to construct URL. It may have variables that begin with
-///           colon, e.g. `path/:to/resource`.
+///   - SuccessObject: The `Sendable` type the client returns on success.
+///   - ErrorObject: The `Error` type the client throws for an API error.
+///   - path: A relative path or absolute URL. Use a string literal with placeholders
+///           such as `articles/:id` when you supply values with `@Path`.
 @attached(
    extension,
    conformances: Request,
@@ -256,6 +260,8 @@ public macro Path() = #externalMacro(module: "WebMacros", type: "PathMacro")
 
 /// Substitutes a non-optional instance property for a named path segment.
 ///
+/// Pass the original value. The macro percent-encodes it as one segment.
+///
 /// - Parameters:
 ///   - segmentName: A string literal matching the placeholder without its leading colon.
 @attached(peer)
@@ -265,11 +271,10 @@ public macro Path(_ segmentName: String) = #externalMacro(module: "WebMacros", t
 @attached(peer)
 public macro Query() = #externalMacro(module: "WebMacros", type: "QueryMacro")
 
-/// Adds a named query item using the value of an instance property.
+/// Adds a named query item unless the property's value is `nil`.
 ///
 /// - Parameters:
-///   - queryItemName: The name of the query item. It must be unique across the path and
-///                    the query properties.
+///   - queryItemName: A name that is unique across the path and the query properties.
 @attached(peer)
 public macro Query(_ queryItemName: String) = #externalMacro(
    module: "WebMacros",
@@ -284,15 +289,20 @@ public macro Header() = #externalMacro(module: "WebMacros", type: "HeaderMacro")
 
 /// Adds a named header using a stored `String` or `String?` instance property.
 ///
+/// Omit the initializer and accessors. A `nil` value omits the header.
+///
 /// - Parameters:
 ///   - headerName: The name of the header. Header names must be unique regardless of case.
 @attached(peer)
 public macro Header(_ headerName: String) = #externalMacro(module: "WebMacros", type: "HeaderMacro")
 
-/// Defines headers on a request class or structure.
+/// Adds headers shared by all instances of a request.
+///
+/// Apply this macro once to a request struct or class. Use ``Header(_:)`` for values
+/// that vary between instances.
 ///
 /// - Parameters:
-///   - headers: Headers to include in every instance of the request.
+///   - headers: A dictionary of HTTP header names and values.
 @attached(peer)
 public macro Headers(_ headers: [String: String]) = #externalMacro(
    module: "WebMacros",
@@ -301,8 +311,9 @@ public macro Headers(_ headers: [String: String]) = #externalMacro(
 
 /// Uses a non-optional instance property as the request body.
 ///
-/// Mark at most one property. The macro selects ``StringBodyConverter`` for `String` and
-/// ``JSONEncoderBodyConverter`` for other `Encodable` types.
+/// Mark at most one property and declare its type explicitly. The macro selects
+/// ``StringBodyConverter`` for `String` and ``JSONEncoderBodyConverter`` for other
+/// `Encodable` types.
 @attached(peer)
 public macro Body() = #externalMacro(module: "WebMacros", type: "BodyMacro")
 
@@ -316,7 +327,10 @@ public macro Body(_ converter: (any BodyConverter)) = #externalMacro(
    type: "BodyMacro"
 )
 
-/// Generates conformance of the request to ``NonAuthorizableRequest``.
+/// Marks a request as exempt from the default authorization check in `WebCore`.
+///
+/// The macro adds conformance to ``NonAuthorizableRequest``. A custom authorizer can
+/// override the default check.
 @attached(extension, conformances: NonAuthorizableRequest)
 public macro SkippedAuthorization() = #externalMacro(
    module: "WebMacros",

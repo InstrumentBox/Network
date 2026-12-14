@@ -25,13 +25,16 @@
 import Foundation
 import Web
 
-/// A protocol that describes latency that's used when reading responses from files.
+/// A policy that determines how long to wait before validating a response from a file.
+///
+/// The client applies the delay on each use, including when it reuses a cached response.
+/// Requests forwarded to another client skip this delay.
 public protocol Latency: Sendable {
-   /// Returns latency value for `Request`.
+   /// Chooses a delay for a request.
    ///
    /// - Parameters:
-   ///   - request: A request in response to which latency will be used before returning resulting
-   ///              object or throwing error.
-   /// - Returns: Value of latency in seconds.
+   ///   - request: The request being executed.
+   /// - Returns: A nonnegative delay in seconds that fits in a `UInt64` when converted to
+   ///            nanoseconds.
    func value(for request: some Request) -> TimeInterval
 }

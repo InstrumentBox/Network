@@ -26,7 +26,9 @@ import Foundation
 import Logging
 import Web
 
+/// An error opening a file registered with a ``StubChain``.
 public enum FilenameRequestExecutionError: Error, Equatable {
+   /// The client couldn't open the response file at the given URL.
    case cannotCreateResponseParser(URL)
 }
 

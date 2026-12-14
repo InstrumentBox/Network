@@ -68,9 +68,10 @@ struct RequestIntegrationTests {
       #expect(request.url?.absoluteString == expected)
    }
 
-   @Test("Preserves interpolated paths, explicit parameter names and inferred query values")
+   @Test("Preserves interpolated paths and explicit parameter names")
    func resolveExpressions() throws {
-      let request = try Items(owner: "alex", client: "mobile").toURLRequest(with: baseURL)
+      let items = Items(owner: "alex", page: 2, client: "mobile")
+      let request = try items.toURLRequest(with: baseURL)
       let expected = "https://service.com/v1/items/current/list?owner_id=alex&page=2"
       #expect(request.url?.absoluteString == expected)
       #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
@@ -208,7 +209,7 @@ private enum Keys {
 @Headers(Keys.headers)
 private struct Items {
    @Query(Keys.owner) let owner: String
-   @Query let page = 2
+   @Query let page: Int
    @Header(Keys.client) let client: String
 }
 

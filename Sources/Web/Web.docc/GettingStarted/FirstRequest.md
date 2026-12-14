@@ -1,140 +1,108 @@
-# Make Your First Request
+# Send Your First Request
 
-Read how to make requests and receive responses using the *Web* library.
+Fetch an article by ID, decode the JSON response, and handle an error from the server.
 
-## Describe a Request
+## Describe the Endpoint
 
-Let's say you need to fetch `SomeObject` by its ID.
+Suppose `GET /v1/articles/42` returns `{"title":"A guide to Swift"}` on success.
+For a missing article, the server returns status 404 and `{"message":"Article not found"}`.
+
+Define a Swift type for each response body. Use `@GET` to tell the client which type to
+return and which error to throw. The `@Path` property supplies the value of `:id`.
 
 ```swift
+import Foundation
 import Web
-
-struct SomeObjectRequest: Request { 
-   let id: String
-}
-```
-
-Each request must declare response converters for success and failure cases that will be used by a
-web client.
-
-```swift
-struct SomeObjectRequest: Request { 
-   ...
-
-   var successObjectResponseConverter: any ResponseConverter<SomeObject> {
-      JSONDecoderResponseConverter()
-   }
-
-   var errorObjectResponseConverter: any ResponseConverter<APIError> {
-      JSONDecoderResponseConverter()
-   }
-}
-```
-
-Next, you need to describe how `SomeObjectRequest` is converted to `URLRequest`.
-
-```swift
-struct SomeObjectRequest: Request { 
-   ...
-
-   func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-      let url = try URL(path: "some-objects/\(id)", baseURL: baseURL)
-      return URLRequest(url: url, method: .get)
-   }
-}
-```
-
-## Simplify Request Declaration
-
-If you use `JSONDecoder` or any other converter for each request, you can simplify request 
-description by declaring request protocol in your app.
-
-```swift
-protocol MyAppRequest<SuccessObject>: Request where SuccessObject: Decodable, ErrorObject == APIError {
-   var decoder: JSONDecoder { get }
-}
-
-extension MyAppRequest {
-   var decoder: JSONDecoder {
-      JSONDecoder()
-   }
-
-   var successObjectResponseConverter: any ResponseConverter<SuccessObject> {
-      JSONDecoderResponseConverter(decoder: decoder)
-   }
-   
-   var errorObjectResponseConverter: any ResponseConverter<APIError> {
-      JSONDecoderResponseConverter(decoder: decoder)
-   }
-}
-```
-
-Then `SomeObjectRequest` can be described as following:
-
-```swift
-struct SomeObjectRequest: MyAppRequest<SomeObject> {
-   let id: String
-   
-   func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-      let url = try URL(path: "some-objects/\(id)", baseURL: baseURL)
-      return URLRequest(url: url, method: .get)
-   }
-}
-```
-
-## Create a Web Client
-
-To send a request you need to create an instance of web client.
-
-```swift
 import WebCore
 
+struct Article: Decodable, Sendable {
+   let title: String
+}
+
+struct APIError: Error, Decodable {
+   let message: String
+}
+
+@GET<Article, APIError>("articles/:id")
+struct ArticleRequest {
+   @Path let id: Int
+}
+```
+
+The macro generates a ``Request`` conformance. Both models use the default JSON converter.
+See <doc:MacrosRequestDeclaration> for query items, headers, and request bodies.
+
+## Configure the Client
+
+Use `URLSessionWebClient` from `WebCore` to send requests. Set the base URL to your API's
+address and reuse the client across calls.
+
+```swift
 let configuration: URLSessionWebClient.Configuration = .default
-configuration.baseURL = URL(string: "https://api.myservice.com/v1/")
-let webClient: any WebClient = URLSessionWebClient(configuration: configuration)
+configuration.baseURL = URL(string: "https://api.example.com/v1/")
+let client = URLSessionWebClient(configuration: configuration)
 ```
 
-Important thing here is that if you use `URL(path:baseURL) throws` provided by this library,
-you probably need to end baseURL with `/` and path shouldn't begin with `/` as this initializer uses 
-relative URL mechanism
+The trailing slash in `v1/` matters. With the relative path `articles/42`, the client keeps
+`/v1/` in the URL. A path starting with `/` would replace it. See <doc:CreateURLRequest>.
 
-## Send a Request
+## Send the Request
 
-Finally, you can create and execute request on the web client.
+Pass a ``WebClient`` to your function so you can use a stub in tests. The return type of
+`execute(_:)` follows from the request's success type.
 
 ```swift
+func loadArticle(id: Int, using client: some WebClient) async throws -> Article {
+   let article = try await client.execute(ArticleRequest(id: id))
+   try Task.checkCancellation()
+   return article
+}
+
 do {
-   let request = SomeObjectRequest(id: requiredID)
-   let someObject = try await webClient.execute(request)
-   use(someObject)
+   let article = try await loadArticle(id: 42, using: client)
+   print(article.title)
 } catch let error as APIError {
-   react(to: error)
-} catch error {
-   doSomethingElse(with: error)
+   print(error.message)
+} catch is CancellationError {
+   // The caller no longer needs the article.
+} catch {
+   print(error.localizedDescription)
 }
 ```
 
-## Cancel a Request
+For this request, a 2xx response decodes as `Article`. Other HTTP status codes select
+`APIError`. If the body doesn't match the selected model, the decoder throws its own error.
+The call can also fail before the server responds, for example if the device is offline.
 
-If you need to cancel requests, you can use `Task` API provided by Swift concurrency.
+`URLSessionWebClient` runs the request in a separate task. Canceling the calling task doesn't
+automatically stop the transfer. The cancellation check above discards a successful result
+if the calling task was canceled while waiting.
+
+## Implement a Request by Hand
+
+You can also implement ``Request`` directly. This version uses the same endpoint and models
+but builds its own `URLRequest`. The two converters tell Swift the success and error types.
 
 ```swift
-let task = Task {
-   let request = SomeObjectRequest(id: requiredID)
-   return try await webClient.execute(request)
+struct ManualArticleRequest: Request {
+   let id: Int
+
+   var successObjectResponseConverter: any ResponseConverter<Article> {
+      JSONDecoderResponseConverter()
+   }
+
+   var errorObjectResponseConverter: any ResponseConverter<APIError> {
+      JSONDecoderResponseConverter()
+   }
+
+   func toURLRequest(with baseURL: URL?) throws -> URLRequest {
+      let url = try URL(path: "articles/\(id)", baseURL: baseURL)
+      return URLRequest(url: url, method: .get)
+   }
 }
-self.task = task
-
-do {
-   let someObject = try await task.value
-   use(someObject)
-} catch {
-   ...
-}
-
-// Later somewhere in code
-
-self.task?.cancel()
 ```
 
-That's it!
+Use this approach when you need a custom HTTP method or control over the underlying
+`URLRequest`. If several requests share an error format or decoder configuration, put
+their common converter implementations in a protocol extension. See <doc:ConvertResponse>
+and <doc:ValidateResponse> for more options.

@@ -24,35 +24,42 @@
 
 import Foundation
 
-/// An error that is thrown when `JSONSerializationResponseConverter` failed.
+/// An error that can occur when casting a parsed JSON value.
 public enum JSONSerializationResponseConverterError: Error {
-   /// Thrown if resulting object can't be casted to an expected type.
+   /// The parsed JSON value doesn't match the requested type.
+   ///
+   /// - Parameters:
+   ///   - expected: The name of the requested type.
+   ///   - given: The name of the type returned by `JSONSerialization`.
    case typeMismatch(expected: String, given: String)
 }
 
-/// A response converter that uses `JSONSerialization` to convert response body to some object.
+/// Parses a JSON response with `JSONSerialization` and casts the result to the expected type.
 ///
-/// If you use `.fragmentsAllowed` reading option, you can use this converter to parse numbers or
-/// strings.
-///
-/// - Note: String in response must be double-quoted. If not, use `StringResponseConverter`.
+/// The default options allow top-level numbers and strings. A JSON string must include
+/// its surrounding quotes. For plain text, use ``StringResponseConverter``.
 public struct JSONSerializationResponseConverter<ConvertedResponse: Sendable>: ResponseConverter {
    private let options: JSONSerialization.ReadingOptions
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `JSONSerializationResponseConverter` with a given option.
+   /// Creates a converter with the specified JSON reading options.
    ///
    /// - Parameters:
-   ///   -  options: Options for reading the JSON data and creating the Foundation objects. For
-   ///               possible values, see `JSONSerialization.ReadingOptions`.
-   ///               Defaults to `.fragmentsAllowed`.
+   ///   - options: Options to pass to `JSONSerialization`. Defaults to `[.fragmentsAllowed]`.
    public init(options: JSONSerialization.ReadingOptions = [.fragmentsAllowed]) {
       self.options = options
    }
 
    // MARK: - ResponseConverter
 
+   /// Parses the response body and checks the type of the result.
+   ///
+   /// - Parameters:
+   ///   - response: The HTTP response containing the JSON data.
+   /// - Returns: The parsed value cast to the requested type.
+   /// - Throws:  A parsing error from `JSONSerialization` or
+   ///            `JSONSerializationResponseConverterError.typeMismatch` if the cast fails.
    public func convert(_ response: Response) throws -> ConvertedResponse {
       let json = try JSONSerialization.jsonObject(with: response.body, options: options)
       guard let convertedResponse = json as? ConvertedResponse else {

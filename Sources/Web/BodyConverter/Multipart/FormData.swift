@@ -24,43 +24,40 @@
 
 import Foundation
 
-/// An object that represents body part with content-disposition equals to form data.
+/// A named form field or file in a multipart request.
 ///
-/// The body part data will be converted using the following format:
-/// ```
-/// Content-Disposition: form-data; name=#{...}; filename=#{...}
-/// Content-Type: #{mimeType}
-///
-/// Encoded data
-/// ```
-/// Where filename value is optional.
+/// The part includes a `Content-Disposition` header with the field name and optional filename.
+/// Its converter supplies the `Content-Type` header and encodes the field's value.
 public struct FormData<Body: Sendable>: BodyPart {
-   /// Name of body part. Used as value of *name* in *Content-Disposition*.
+   /// The field name in the part's `Content-Disposition` header.
    public let name: String
 
-   /// Name of file to upload. Used as value of *filename* in *Content-Disposition*.
+   /// The filename to send with the part, or `nil` to omit it.
    public let fileName: String?
 
-   /// Additional headers of body part.
+   /// Additional headers for this part.
    public let headers: [String: String]?
 
-   /// A body data to be sent to a server.
+   /// The field value before encoding.
    public let body: Body
 
-   /// A body converter to be used to convert body
+   /// The converter that encodes the field value and supplies its media type.
    public let converter: any BodyConverter<Body>
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `FormData` with given parameters.
+   /// Creates a form field and stores its value for later encoding.
+   ///
+   /// The part writes names and header values without escaping them.
+   /// Use field names and filenames that are safe to include in a quoted header value.
    ///
    /// - Parameters:
-   ///   - name: Name of body part.
-   ///   - fileName: Name of file to upload. Defaults to `nil`.
-   ///   - headers: Additional headers of body part. Defaults to `nil`.
-   ///   - body: An object to be used as a data of body part.
-   ///   - converter: A ``BodyConverter`` to convert body object and set *Content-Type* of body part.
-   /// - Throws: An error occurred during body object conversion.
+   ///   - name: The field name the server expects.
+   ///   - fileName: The filename for a file upload. Defaults to `nil`.
+   ///   - headers: Extra headers to include after `Content-Disposition` and `Content-Type`.
+   ///              Defaults to `nil`.
+   ///   - body: The value of this field.
+   ///   - converter: The converter to use when encoding the field.
    public init(
       name: String,
       fileName: String? = nil,
@@ -77,6 +74,10 @@ public struct FormData<Body: Sendable>: BodyPart {
 
    // MARK: - BodyPart
 
+   /// Writes the part's headers and encodes the field value.
+   ///
+   /// - Returns: The headers, a blank line and the encoded field value.
+   /// - Throws:  The converter's error if encoding fails.
    public func toBodyPartData() throws -> Data {
       var formData = Data()
 

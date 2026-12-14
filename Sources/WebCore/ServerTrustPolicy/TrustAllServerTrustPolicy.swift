@@ -24,20 +24,23 @@
 
 import Foundation
 
-/// Policy that always considers server trust as valid.
+/// A policy that accepts every server trust object without checking the certificate or host.
 ///
-/// Instead of using trust all policy, it's a better idea to configure systems to
-/// properly trust test certificates, as outlined in
-/// [this Apple tech note](https://developer.apple.com/library/archive/qa/qa1948/_index.html).
-///
-/// - Important: Don't use this policy in production.
+/// - Warning: Never use this policy in production. For development, configure the test
+///            device to trust your test certificate or use ``PinnedCertsServerTrustPolicy``.
 public final class TrustAllServerTrustPolicy: ServerTrustPolicy {
    // MARK: - Init
 
-   /// Creates and returns an instance of `TrustAllServerTrustPolicy`.
+   /// Creates a policy that skips server trust checks.
    public init() { }
 
    // MARK: - ServerTrustPolicy
 
+   /// Accepts the server without evaluating the trust object.
+   ///
+   /// - Parameters:
+   ///   - serverTrust: The trust object, which this policy ignores.
+   ///   - host: The hostname, which this policy ignores.
+   /// - Returns: Always `true`.
    public func evaluate(_ serverTrust: SecTrust, for host: String) -> Bool { true }
 }

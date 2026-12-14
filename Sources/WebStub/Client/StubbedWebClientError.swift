@@ -24,11 +24,13 @@
 
 import Foundation
 
-/// An error that is thrown by ``StubbedWebClient``.
+/// An error that occurs when no stub is available and automatic fallback can't handle a request.
+///
+/// Each case carries the name of the request type.
 public enum StubbedWebClientError: Error, Equatable {
-   /// Thrown when chain for request not found. Contains type name of request.
+   /// No chain exists for this request type.
    case cannotFindResponseChain(String)
 
-   /// Thrown when response record in the chain for request not found. Contains type name of request.
+   /// The chain exists but has no entries.
    case cannotFindRequestExecution(String)
 }

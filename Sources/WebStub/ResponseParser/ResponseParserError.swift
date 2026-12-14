@@ -22,17 +22,19 @@
 //  THE SOFTWARE.
 //
 
-/// An error that is thrown when ``StubbedWebClient`` can't parse response from file.
+/// An error parsing the status code or headers in a response file.
+///
+/// See <doc:GettingStarted> for the expected format.
 public enum ResponseParserError: Error, Equatable {
-   /// Thrown when status code is not a number.
+   /// The first line couldn't be read as a UTF-8 string containing an integer.
    case incorrectStatusCodeData
 
-   /// Thrown when status code is not set for a `Response`.
+   /// The file ended before the parser received a status code.
    case statusCodeMissed
 
-   /// Thrown when header can't be read as string.
+   /// A header line contains invalid UTF-8.
    case incorrectHeaderData
 
-   /// Thrown when header string can't be parsed into name and value divided by colon.
+   /// The supplied header line has either no colon or more than one.
    case incorrectHeader(String)
 }

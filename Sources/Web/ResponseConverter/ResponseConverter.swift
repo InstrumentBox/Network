@@ -22,16 +22,20 @@
 //  THE SOFTWARE.
 //
 
-/// A protocol you need to conform an object to make this object to convert a received response.
+/// Converts an HTTP response into a value or an API error.
+///
+/// A ``Request`` provides separate converters for successful responses and API errors.
+/// Both receive the full ``Response``, including its status code and headers.
+/// See <doc:ConvertResponse> for examples.
 public protocol ResponseConverter<ConvertedResponse>: Sendable {
-   /// A type of object converter results in.
+   /// The value this converter produces.
    associatedtype ConvertedResponse: Sendable
 
-   /// Does the conversion from a response to some object.
+   /// Converts a response to the expected type.
    ///
    /// - Parameters:
-   ///   - response: A response that needs to be converted.
-   /// - Returns: An object in which response has been converted.
-   /// - Throws: An error occurred during conversion.
+   ///   - response: The HTTP response to convert.
+   /// - Returns: The converted value, which may itself be an API error.
+   /// - Throws:  An error if the converter can't produce the expected value.
    func convert(_ response: Response) throws -> ConvertedResponse
 }

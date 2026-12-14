@@ -1,58 +1,92 @@
-# Validate Response
+# Validate a Response
 
-Read how to validate a response.
+Decide which responses count as successes, which contain API errors and which to reject
+before decoding.
 
-## Overview
+## How the Default Validator Works
 
-`Request` also has one more property called `responseValidator`, which returns default validator
-for every request. The default (`StatusCodeContentTypeResponseValidator`) validator checks that 
-status code is in 200...299 range and response's content type matches the requested one. In case 
-when there's no *Content-Type* header in response and/or no *Accept* header in request, validator 
-considers status code only.
+Every ``Request`` uses ``StatusCodeContentTypeResponseValidator`` unless you supply a different
+`responseValidator`. By default, status codes from 200 through 299 count as successes.
 
-## Create Your Own
+When the request includes an `Accept` header and the response includes a `Content-Type`
+header, the validator also checks the media type. A mismatch takes precedence over the
+status code, even for an error response.
 
-If you want to use your own response validator, you're free to do this
+For example, suppose the request specifies `Accept: application/json`.
+
+| Status | Response `Content-Type`           | Result                                       |
+|--------|-----------------------------------|----------------------------------------------|
+| 200    | `application/json; charset=utf-8` | Return the value from the success converter. |
+| 404    | `application/json`                | Throw the error from the error converter.    |
+| 200    | `text/html`                       | Throw a validation error before decoding.    |
+| 503    | Missing                           | Use the error converter based on status.     |
+
+The validator ignores parameters such as `charset` in the response's `Content-Type`. It
+accepts a comma-separated list of media types and wildcards such as `image/*` in `Accept`.
+If the validator can't parse the response media type or finds no valid types in `Accept`,
+it uses the status code alone.
+
+When the media types don't match, the client throws
+`StatusCodeContentTypeResponseValidatorError.unacceptableContentType`. The error includes
+both the requested types and the type the server sent.
+
+## Choose Which Status Codes Count as Success
+
+If a service returns a completed report with status 200 and a pending report with status
+202, you may want to handle only 200 as a success. Pass the accepted codes to the default
+validator to keep its media type checks.
 
 ```swift
-struct MyOwnResponseValidator: ResponseValidator {
-   func validate(_ response: Response) -> ResponseValidationDisposition {
-      // Do validation
+import Foundation
+import Web
+
+struct Report: Decodable, Sendable {
+   let total: Int
+}
+
+struct ReportError: Error, Decodable {
+   let message: String
+}
+
+@GET<Report, ReportError>("reports/:id")
+@Headers(["Accept": "application/json"])
+struct GetReport {
+   @Path let id: Int
+
+   var responseValidator: any ResponseValidator {
+      StatusCodeContentTypeResponseValidator(acceptableStatusCodes: [200])
    }
 }
 ```
 
-Properties of response you may want to use to validate response
+With this configuration, the server must send a body that decodes as `ReportError` for
+status 202. If it sends an empty body, the JSON decoder throws a decoding error.
 
-- `request` is a request that has been sent to receive this response
-- `statusCode` is status code returned by a server
-- `headers` are dictionary with HTTP headers
-- `body` contains response's body
+## Handle a Special Status Without Decoding
 
-Response validator returns disposition which can be one of the following:
-- `SuccessObjectResponseValidationDisposition` to convert and return object as expected result of a request
-- `ErrorObjectResponseValidationDisposition` to convert and throw object as error (e.g. `APIError` in case of 4xx)
-- `ValidationErrorResponseValidationDisposition` and throw passed validation error (e.g. content types don't match)
-- Any other validation disposition you may want to create
-
-Then you can use response validator for every request in you app
+Implement ``ResponseValidator`` if a status code has a meaning specific to your API.
+The validator returns a ``ResponseValidationDisposition`` that tells the client how to
+process the response. Here, a pending report produces a local error even if the server
+sends no body.
 
 ```swift
-protocol MyAppRequest: Request { }
+enum ReportStateError: Error {
+   case pending
+}
 
-extension MyAppRequest {
-   var responseValidator: ResponseValidator {
-      MyOwnResponseValidator()
+struct ReportValidator: ResponseValidator {
+   func validate(_ response: Response) -> any ResponseValidationDisposition {
+      if response.statusCode == 202 {
+         return ValidationErrorResponseValidationDisposition(error: ReportStateError.pending)
+      }
+      return StatusCodeContentTypeResponseValidator().validate(response)
    }
 }
 ```
 
-Or for concrete request
+To use this rule, return `ReportValidator()` from `GetReport.responseValidator`. For every
+other status, the example delegates to the default validator.
 
-```swift
-struct ConcreteRequest: Request {
-   var responseValidator: ResponseValidator {
-      MyOwnResponseValidator()
-   }
-}
-```
+You can also return ``SuccessObjectResponseValidationDisposition`` to use the request's success
+converter or ``ErrorObjectResponseValidationDisposition`` to use its error converter. See
+<doc:ConvertResponse> for examples of both kinds of converter.

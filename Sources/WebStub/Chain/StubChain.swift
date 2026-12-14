@@ -25,15 +25,17 @@
 import Foundation
 import Web
 
-/// An error that is thrown when ``StubChain`` fails.
+/// An error that can occur when adding an entry to a ``StubChain``.
 public enum StubChainError: Error, Equatable {
-   /// Thrown when trying to register fallback response when fallback web client is not provided
-   /// in `StubbedWebClient.Configuration`.
+   /// The chain needs a fallback client, but the configuration doesn't specify one.
    case cannotRegisterFallbackExecution
 }
 
-/// A chain response records that will be used in a response to a concrete request. It uses
-/// responses in FIFO order and then continuously uses last record in the chain.
+/// An ordered sequence of responses for one request type.
+///
+/// Each entry can serve one or more requests. Once the chain reaches its last entry, it keeps
+/// using that entry until you add another one or call ``reset()``. A call counts as a use even
+/// if it throws.
 public actor StubChain {
    private var records: [StubChain.Record] = []
 
@@ -47,26 +49,30 @@ public actor StubChain {
 
    // MARK: - Registrations
    
-   /// Adds a response record that returns object or throws error from `.response` file at given URL.
+   /// Appends a response from a local file.
+   ///
+   /// The client reads the file when it first uses this entry. It caches the parsed response,
+   /// including the original request, for subsequent uses. See <doc:GettingStarted> for the
+   /// file format.
    ///
    /// - Parameters:
-   ///   - responseURL: URL of file with a response.
-   ///   - usageCount: Number of consecutive usages of the same record before going to next one.
-   ///                 Defaults to 1.
+   ///   - responseURL: The file URL of the saved response.
+   ///   - usageCount: The number of calls to serve before moving to the next entry, if any.
+   ///                 Defaults to `1`.
    public func registerResponse(at responseURL: URL, usageCount: Int = 1) {
       let execution = FilenameRequestExecution(responseURL: responseURL, latency: configuration.latency)
       let record = StubChain.Record(execution: execution, usageCount: usageCount)
       records.append(record)
    }
    
-   /// Add a response record that uses fallback web client provided by
-   /// `StubbedWebClient.Configuration`. If fallback web client is not provided, error will be
-   /// thrown.
+   /// Appends an entry that forwards requests to the configured fallback client.
+   ///
+   /// This entry works even when automatic fallback for unregistered requests is disabled.
    ///
    /// - Parameters:
-   ///   - usageCount: Number of consecutive usages of the same record before going to next one.
-   ///                 Defaults to 1.
-   /// - Throws: A ``StubChainError`` if fallback web client is not provided.
+   ///   - usageCount: The number of calls to forward before moving to the next entry, if any.
+   ///                 Defaults to `1`.
+   /// - Throws: ``StubChainError/cannotRegisterFallbackExecution`` if no fallback client is set.
    public func registerFallbackResponse(usageCount: Int = 1) throws {
       guard let fallbackWebClient = configuration.fallbackWebClient else {
          throw StubChainError.cannotRegisterFallbackExecution
@@ -77,7 +83,7 @@ public actor StubChain {
       records.append(record)
    }
    
-   /// Clears chain of response records.
+   /// Removes all entries while keeping the chain registered for its request type.
    public func reset() {
       records = []
    }

@@ -24,38 +24,39 @@
 
 import Web
 
-/// A protocol you need to implement and set to `URLSessionWebClient.Configuration` to allow
-/// `WebClient` to authorize all sent requests.
+/// Decides which requests need credentials and supplies an HTTP header for each one.
 ///
-/// Request authorizer is a good place where you can ask your authorization token from a keychain
-/// or pause requests and refresh an authorization token using a refresh token and store new token
-/// in keychain.
-///
-/// - Note: Request authorizer is intended to be used if you authorize your requests with HTTP
-///         header.
+/// Set ``URLSessionWebClient/Configuration/requestAuthorizer`` to install your authorizer.
+/// See <doc:AuthorizeRequest> for a bearer token example.
 public protocol RequestAuthorizer: Sendable {
-   /// Asks authorizer if request should be authorized by setting them authorization header.
+   /// Checks whether the client should ask for an authorization header.
+   ///
+   /// The default implementation skips requests that conform to `NonAuthorizableRequest`.
    ///
    /// - Parameters:
-   ///   - request: A request that's probably needed to by authorized.
-   /// - Returns: A boolean value that tells if request should be authorized.
+   ///   - request: The request the client is about to send.
+   /// - Returns: `true` to add the header or `false` to skip it.
    func needsAuthorization(for request: some Request) -> Bool
 
-   /// Asks authorizer for an authorization header.
+   /// Provides credentials for a request that needs authorization.
+   ///
+   /// You can refresh an expired token before returning the header. The client appends
+   /// the value to any values already set for the same field.
    ///
    /// - Parameters:
-   ///   - request: A request that is needed to be authorized.
-   /// - Returns: A header that will be used to authorize request.
+   ///   - request: The request to authorize.
+   /// - Returns: The header to add before sending the request.
+   /// - Throws:  An error if the authorizer can't provide credentials.
    func authorizationHeader(for request: some Request) async throws -> AuthorizationHeader
 }
 
 extension RequestAuthorizer {
-   /// Asks authorizer if request should be authorized by setting them authorization header.
+   /// Skips authorization for requests marked with `@SkippedAuthorization` or declared
+   /// to conform to `NonAuthorizableRequest`.
    ///
    /// - Parameters:
-   ///   - request: A request that's probably needed to be authorized.
-   /// - Returns: `true` if request doesn't conform to `NonAuthorizableRequest` protocol, otherwise
-   ///            `false`.
+   ///   - request: The request the client is about to send.
+   /// - Returns: `false` for a `NonAuthorizableRequest` and `true` for all other requests.
    public func needsAuthorization(for request: some Request) -> Bool {
       !(request is any NonAuthorizableRequest)
    }

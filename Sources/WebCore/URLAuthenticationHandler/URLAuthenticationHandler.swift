@@ -24,21 +24,23 @@
 
 import Foundation
 
-/// A protocol you must implement to handle URL authentication challenges.
+/// Handles session-level authentication challenges from `URLSession`.
+///
+/// The client uses the first matching handler in
+/// ``URLSessionWebClient/Configuration/urlAuthenticationHandlers``.
 public protocol URLAuthenticationHandler: Sendable {
-   /// Checks that handler can process URL authentication challenge.
+   /// Checks whether this handler can respond to a challenge.
    ///
    /// - Parameters:
-   ///   - challenge: A possible challenge to be processed.
-   /// - Returns: `true` if handle can process challenge. Otherwise `false`.
+   ///   - challenge: The authentication challenge from the session.
+   /// - Returns: `true` to handle the challenge or `false` to try the next handler.
    func canHandleChallenge(_ challenge: URLAuthenticationChallenge) -> Bool
    
-   /// Handles challenge and returns credentials in response to a session-level authentication
-   /// request from the remote server.
+   /// Chooses how the session should respond to an authentication challenge.
    ///
    /// - Parameters:
-   ///   - challenge: A challenge to be handled.
-   /// - Returns: Disposition how to handle challenge and credential that should be used.
+   ///   - challenge: The challenge accepted by `canHandleChallenge(_:)`.
+   /// - Returns: The disposition and an optional credential for the session to use.
    func handleChallenge(
       _ challenge: URLAuthenticationChallenge
    ) async -> (URLSession.AuthChallengeDisposition, URLCredential?)

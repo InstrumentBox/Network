@@ -25,12 +25,11 @@
 import Foundation
 
 extension SecKey {
-   /// Finds and returns all public keys from certificates in a given bundle. A certificate is a
-   /// file with one of the following extensions: .cer/.CER, .crt/.CRT, or .der/.DER.
+   /// Extracts public keys from the certificates loaded by `SecCertificate.all(in:)`.
    ///
    /// - Parameters:
-   ///   - bundle: Bundle, in which public keys should be found. Defaults to `Bundle.main`.
-   /// - Returns: Array of public keys found in given bundle.
+   ///   - bundle: The bundle to search. Defaults to the main bundle.
+   /// - Returns: The public keys the system could extract from the bundled certificates.
    public static func allPublicKeys(in bundle: Bundle = .main) -> [SecKey] {
       SecCertificate.all(in: bundle).compactMap(\.publicKey)
    }

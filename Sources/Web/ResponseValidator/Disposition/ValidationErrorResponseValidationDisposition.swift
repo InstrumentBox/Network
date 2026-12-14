@@ -22,23 +22,28 @@
 //  THE SOFTWARE.
 //
 
-/// Response validation disposition that throws error validation process resulted in.
+/// Rejects a response with a validation error without calling either response converter.
 public struct ValidationErrorResponseValidationDisposition: ResponseValidationDisposition {
    let error: any Error
 
    // MARK: - Init
 
-   /// Creates and returns a new instance of `ValidationErrorResponseValidationDisposition` with
-   /// given error.
+   /// Creates a disposition that reports the given validation error.
    ///
    /// - Parameters:
-   ///   - error: An error that's should be thrown by `processResponse(_:for:)` method.
+   ///   - error: The error to throw when processing the response.
    public init(error: some Error) {
       self.error = error
    }
 
    // MARK: - ResponseValidationDisposition
 
+   /// Throws the validation error stored in this disposition.
+   ///
+   /// - Parameters:
+   ///   - response: The response the validator rejected.
+   ///   - request: The request that produced the response.
+   /// - Throws: The error passed to ``init(error:)``.
    public func processResponse<SuccessObject: Sendable>(
       _ response: Response,
       for request: some Request<SuccessObject>

@@ -24,8 +24,10 @@
 
 import Foundation
 
-/// Converts a `[String: any Sendable]` dictionary to form data using `URLEncoder` and
-/// `StringBodyConverter`. The resulting MIME type is *application/x-www-form-urlencoded*.
+/// Encodes a dictionary as an `application/x-www-form-urlencoded` request body.
+///
+/// The converter uses ``URLEncoder`` to format the fields and ``StringBodyConverter`` to
+/// turn the resulting string into bytes.
 public struct URLEncoderBodyConverter: BodyConverter {
    private let encoder: URLEncoder
    private let encoding: String.Encoding
@@ -33,13 +35,13 @@ public struct URLEncoderBodyConverter: BodyConverter {
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `URLEncoderBodyConverter` with given parameters.
+   /// Creates a converter for URL-encoded form fields.
+   ///
    /// - Parameters:
-   ///   - encoder: `URLEncoder` that is used to convert body dictionary to a string.
-   ///   - encoding: A string encoding to be used by `StringBodyConverter`. For possible values,
-   ///               see `String.Encoding`
-   ///   - allowLossyConversion: If `true`, then allows characters to be removed or altered in
-   ///                           conversion. Used by underlying `StringBodyConverter`.
+   ///   - encoder: The encoder that formats the fields. Defaults to `URLEncoder()`.
+   ///   - encoding: The character encoding for the resulting string. Defaults to UTF-8.
+   ///   - allowLossyConversion: Whether to replace or omit characters that the encoding
+   ///                           can't represent. Defaults to `false`.
    public init(
       encoder: URLEncoder = URLEncoder(),
       encoding: String.Encoding = .utf8,
@@ -52,10 +54,17 @@ public struct URLEncoderBodyConverter: BodyConverter {
 
    // MARK: - BodyConverter
 
+   /// The media type `application/x-www-form-urlencoded`.
    public var contentType: String {
       "application/x-www-form-urlencoded"
    }
 
+   /// Encodes the form fields as a request body.
+   ///
+   /// - Parameters:
+   ///   - body: The field names and values to send.
+   /// - Returns: The URL-encoded form data.
+   /// - Throws:  An error if the URL encoder or string converter fails.
    public func convert(_ body: [String: any Sendable]) throws -> Data {
       let encoded = try encoder.encode(body)
       let converter = StringBodyConverter(

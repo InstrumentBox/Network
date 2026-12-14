@@ -22,17 +22,18 @@
 //  THE SOFTWARE.
 //
 
-/// A disposition of a validator after analyzing a response.
+/// A decision about how to process a response after validation.
+///
+/// The client asks a ``ResponseValidator`` for a disposition, then calls
+/// ``processResponse(_:for:)`` to obtain the result or throw an error.
 public protocol ResponseValidationDisposition: Sendable {
-   /// Processes received response by using either success object response converter or error object
-   /// response converter provided by a request object.
+   /// Processes a response according to the validator's decision.
    ///
    /// - Parameters:
-   ///   - response: Response object which is needed to be converted to a resulting object.
-   ///   - request: Request the response to which should be processed.
-   /// - Returns: An object that is created by converting response using success object response
-   ///            converter.
-   /// - Throws: An error that is result of validation or converting process.
+   ///   - response: The HTTP response to process.
+   ///   - request: The request that produced the response.
+   /// - Returns: The request's success value.
+   /// - Throws:  A validation error, an API error or a conversion error.
    func processResponse<SuccessObject: Sendable>(
       _ response: Response,
       for request: some Request<SuccessObject>

@@ -23,15 +23,20 @@
 //
 
 extension URLEncoder {
-   /// Encoding that encodes bool value as `1` or `0` number.
+   /// Writes Boolean values as `1` and `0`.
    public struct NumericBoolEncoding: BoolEncoding {
       // MARK: - Init
 
-      /// Creates and returns new instance of `NumericURLEncoderBoolEncoding`.
+      /// Creates a strategy that uses numeric Boolean values.
       public init() { }
 
       // MARK: - URLEncoderBoolEncoding
 
+      /// Formats a Boolean value for a query or form body.
+      ///
+      /// - Parameters:
+      ///   - bool: The value to encode.
+      /// - Returns: `"1"` for `true` and `"0"` for `false`.
       public func encode(_ bool: Bool) -> String {
          return bool ? "1" : "0"
       }

@@ -24,21 +24,27 @@
 
 import Foundation
 
-/// A body converter that just returns given data and MIME type of content.
+/// Sends bytes unchanged with a media type you specify.
 public struct DataBodyConverter: BodyConverter {
+   /// The media type that describes the supplied bytes.
    public let contentType: String
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `DataBodyConverter` with a given MIME type of content.
+   /// Creates a converter for data that's already encoded.
    ///
    /// - Parameters:
-   ///   - contentType: A MIME type of content to set to *Content-Type* header of a request.
+   ///   - contentType: The media type of the data, such as `application/pdf`.
    public init(contentType: String) {
       self.contentType = contentType
    }
 
    // MARK: - BodyConverter
 
+   /// Passes the data through unchanged.
+   ///
+   /// - Parameters:
+   ///   - body: The bytes to send.
+   /// - Returns: The original data.
    public func convert(_ body: Data) throws -> Data { body }
 }

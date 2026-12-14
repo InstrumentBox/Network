@@ -22,13 +22,15 @@
 //  THE SOFTWARE.
 //
 
-/// A protocol you need to conform an object to use it a response validator.
+/// Decides how the client should process an HTTP response.
+///
+/// A validator can select a converter or reject the response before conversion.
+/// See <doc:ValidateResponse> for ways to customize validation.
 public protocol ResponseValidator: Sendable {
-   /// Validate a response and dispose what way a `WebClient` should go further.
+   /// Examines a response and chooses how to handle it.
    ///
    /// - Parameters:
-   ///   - response: A response that needs to be validated.
-   /// - Returns: A disposition of what way go further. See `ResponseValidationDisposition`
-   ///            for more information.
+   ///   - response: The HTTP response to evaluate.
+   /// - Returns: A disposition that processes the response on behalf of the client.
    func validate(_ response: Response) -> any ResponseValidationDisposition
 }

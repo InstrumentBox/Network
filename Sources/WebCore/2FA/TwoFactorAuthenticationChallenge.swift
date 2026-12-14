@@ -25,17 +25,16 @@
 import Foundation
 import Web
 
-/// An error that is thrown when challenge authentication is failed.
+/// An error that ends a two-factor authentication challenge.
 public enum TwoFactorAuthenticationChallengeError: Error {
-   /// Thrown when challenge is cancelled.
+   /// The handler canceled the challenge.
    case cancelled
 }
 
-/// An object that is used to manage 2FA challenge.
+/// A pending two-factor authentication challenge and its latest HTTP response.
 ///
-/// It is intended to handle challenges when you need to send the same request to send a new
-/// one-time code to a user and authenticate challenge by sending the same request with some HTTP
-/// header.
+/// Use this actor to read the challenge details, request another code, or submit a code.
+/// Call ``complete(with:)`` or ``cancel()`` to resume the waiting client.
 public actor TwoFactorAuthenticationChallenge: Sendable {
    private var continuation: UnsafeContinuation<Response, Error>?
 
@@ -53,16 +52,17 @@ public actor TwoFactorAuthenticationChallenge: Sendable {
 
    // MARK: - Response Interaction
 
-   /// Status code of current `Response` of authentication challenge.
+   /// The HTTP status code of the latest response.
    public var responseStatusCode: Int {
       response.statusCode
    }
 
-   /// Returns converted current `Response` of authentication challenge. You are responsible to
-   /// handle error if thrown.
+   /// Converts the latest response without completing the challenge.
    ///
-   /// - Returns: Converter that will be used to convert response.
-   /// - Throws: An underlying converter's error.
+   /// - Parameters:
+   ///   - converter: The converter to use for the challenge response.
+   /// - Returns: The value produced by the converter.
+   /// - Throws:  Any error the converter throws.
    public func convertedResponse<Object: Sendable>(
       using converter: some ResponseConverter<Object>
    ) throws -> Object {
@@ -71,43 +71,45 @@ public actor TwoFactorAuthenticationChallenge: Sendable {
 
    // MARK: - Challenge Disposition
 
-   /// Cancels authentication challenge.
-   /// `TwoFactorAuthenticationChallengeError.cancelled` error will be thrown by a web client.
+   /// Ends the challenge and makes the client throw
+   /// ``TwoFactorAuthenticationChallengeError/cancelled``.
    public func cancel() {
       let error: TwoFactorAuthenticationChallengeError = .cancelled
       continuation?.resume(throwing: error)
       continuation = nil
    }
 
-   /// Refreshes authentication challenge and updates current `Response`. Authentication challenge
-   /// uses original request, response to that caused this challenge. You are responsible to handle
-   /// error if thrown.
+   /// Resends the request from the latest response and stores the new response.
    ///
-   /// - Throws: An error that was occurred during refreshing challenge. Usually `URLError`.
+   /// Use this method if repeating the request triggers a new code. The request retains
+   /// any headers added by previous authentication attempts.
+   ///
+   /// - Throws: A session error or `URLError(.badServerResponse)` for a non-HTTP response.
    public func refresh() async throws {
       response = try await session.data(for: response.request)
    }
 
-   /// Authenticates challenge with passed header name and value. Authentication challenge adds
-   /// passed header to the original request response to that caused this challenge. You are
-   /// responsible to handle error if thrown.
+   /// Appends a header to the latest request, resends it, and stores the response.
+   ///
+   /// Check ``responseStatusCode`` if the server can reject a code. An HTTP error status
+   /// doesn't cause this method to throw. Call ``complete(with:)`` to let the client
+   /// validate the latest response.
    ///
    /// - Parameters:
-   ///   - headerName: A name of header that will be used to authenticate challenge.
-   ///   - headerValue: A value of header that will be used to authenticate challenge.
-   /// - Throws: An error that was occurred during authenticating challenge. Usually `URLError`.
+   ///   - headerName: The HTTP header field the server expects.
+   ///   - headerValue: The value to append, typically a one-time code.
+   /// - Throws: A session error or `URLError(.badServerResponse)` for a non-HTTP response.
    public func authenticate(headerName: String, headerValue: String) async throws {
       var request = response.request
       request.addValue(headerValue, forHTTPHeaderField: headerName)
       response = try await session.data(for: request)
    }
 
-   /// Completes authentication challenge by either returning current `Response` or throwing
-   /// passed error. You can complete challenge with error occurred when converting, refreshing,
-   /// authenticating challenge, or any other error.
+   /// Ends the challenge and resumes the client.
    ///
    /// - Parameters:
-   ///   - error: An error that will be thrown by a web client.
+   ///   - error: The error to throw from the pending request. Pass `nil` or omit this argument
+   ///            to have the client validate and convert the latest response.
    public func complete(with error: Error? = nil) {
       if let error {
          continuation?.resume(throwing: error)

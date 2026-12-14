@@ -22,46 +22,46 @@
 //  THE SOFTWARE.
 //
 
-/// An HTTP method.
+/// An HTTP method to use when constructing a `URLRequest`.
 public struct Method: Equatable, Sendable {
    let raw: String
 
    // MARK: - Init
 
-   /// Creates and returns a `Method` instance from a raw value.
+   /// Creates a method from its HTTP name.
    ///
    /// - Parameters:
-   ///   - raw: Raw value of HTTP method
+   ///   - raw: The method name exactly as it should appear in the request, such as `"PROPFIND"`.
    public init(_ raw: String) {
       self.raw = raw
    }
 
    // MARK: - Predefined
 
-   /// CONNECT method.
+   /// The `CONNECT` method.
    public static let connect = Method("CONNECT")
 
-   /// DELETE method.
+   /// The `DELETE` method.
    public static let delete = Method("DELETE")
 
-   /// GET method.
+   /// The `GET` method.
    public static let get = Method("GET")
 
-   /// HEAD method.
+   /// The `HEAD` method.
    public static let head = Method("HEAD")
 
-   /// OPTIONS method.
+   /// The `OPTIONS` method.
    public static let options = Method("OPTIONS")
 
-   /// PATCH method.
+   /// The `PATCH` method.
    public static let patch = Method("PATCH")
 
-   /// POST method.
+   /// The `POST` method.
    public static let post = Method("POST")
 
-   /// PUT method.
+   /// The `PUT` method.
    public static let put = Method("PUT")
 
-   /// TRACE method.
+   /// The `TRACE` method.
    public static let trace = Method("TRACE")
 }

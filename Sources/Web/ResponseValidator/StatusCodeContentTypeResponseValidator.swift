@@ -22,53 +22,53 @@
 //  THE SOFTWARE.
 //
 
-/// An error that is thrown when response validation is failed.
+/// An error that can occur when validating the response's media type.
 public enum StatusCodeContentTypeResponseValidatorError: Error, Equatable {
-   /// Thrown when MIME type of *Content-Type* header of a response doesn't match one of MIME of
-   /// *Accept* header of request.
+   /// The response's media type didn't match any of the requested media types.
    ///
    /// - Parameters:
-   ///   - expected: A string that consists of MIME types of a request separated by comma.
-   ///   - received: A MIME type of content of a response.
+   ///   - expected: A comma-separated list of media types parsed from the request's
+   ///               `Accept` header.
+   ///   - received: The response's media type without parameters such as `charset`.
    case unacceptableContentType(expected: String, received: String)
 }
 
-/// A validator that does the most common validation of a response used by developers.
+/// Checks the status code and compares the response's media type with the request's
+/// `Accept` header.
 ///
-/// A response validator takes MIME type from *Content-Type* header of a response and all MIME types
-/// from *Accept* header of a request, then looks that response MIME matches one of request's MIMEs.
-/// If one of those headers has no value or both of them have no values, validator considers only
-/// status code of a response. If MIMEs doesn't match, validator returns
-/// ``ValidationErrorResponseValidationDisposition`` disposition with
-/// `StatusCodeContentTypeResponseValidatorError.unacceptableContentType`error. If MIME of response
-/// matches one of MIME types of request, validator considers status code of a response. If code has
-/// value that `acceptableStatusCodes` contains, validator returns
-/// ``SuccessObjectResponseValidationDisposition`` disposition, otherwise
-/// ``ErrorObjectResponseValidationDisposition``.
+/// If the response has a parseable `Content-Type` and the request lists at least one
+/// recognizable media type, a mismatch takes precedence over the status code. The validator
+/// rejects the response even when the status code indicates success.
+///
+/// Otherwise, an accepted status code selects the success converter. All other codes select
+/// the error converter. See <doc:ValidateResponse> for examples.
 public struct StatusCodeContentTypeResponseValidator: ResponseValidator {
    private let acceptableStatusCodes: Set<Int>
 
    // MARK: - Init
 
-   /// Creates and returns an instance of a `StatusCodeContentTypeResponseValidator` with given
-   /// values.
+   /// Creates a validator that treats the specified status codes as successes.
    ///
    /// - Parameters:
-   ///   - acceptableStatusCodes: A sequence of status codes that validator should consider as
-   ///                            successful and use ``SuccessObjectResponseValidationDisposition``
-   ///                            disposition.
+   ///   - acceptableStatusCodes: The status codes that select the success converter when
+   ///                            the media type check passes or doesn't apply.
    public init<S: Sequence>(acceptableStatusCodes: S) where S.Element == Int {
       self.acceptableStatusCodes = Set(acceptableStatusCodes)
    }
 
-   /// Creates and returns an instance of a `StatusCodeContentTypeResponseValidator` that
-   /// should consider all numbers from 200 through 299 as successful status codes.
+   /// Creates a validator that accepts status codes from 200 through 299.
    public init() {
       self.init(acceptableStatusCodes: 200...299)
    }
 
    // MARK: - ResponseValidator
 
+   /// Checks the response against the requested media types and configured status codes.
+   ///
+   /// - Parameters:
+   ///   - response: The HTTP response to evaluate.
+   /// - Returns: A disposition that reports a media type mismatch or uses the converter
+   ///            selected by the status code.
    public func validate(_ response: Response) -> any ResponseValidationDisposition {
       let statusCodeDisposition: any ResponseValidationDisposition
       if acceptableStatusCodes.contains(response.statusCode) {

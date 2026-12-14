@@ -24,27 +24,31 @@
 
 import Foundation
 
-/// A policy that uses the default server trust evaluation.
+/// A policy that uses the system's TLS trust evaluation.
 ///
-///  It allows you to control whether to validate the host provided by the challenge. Applications
-///  are encouraged to always validate the host in production environments to guarantee the
-///  validity of the server's certificate chain.
+/// Keep hostname verification enabled to check that the server's certificate covers
+/// the host you contacted.
 public final class DefaultServerTrustPolicy: ServerTrustPolicy {
    private let evaluateHost: Bool
 
    // MARK: - Init
 
-   /// Creates and returns a `DefaultServerTrustPolicy` with provided parameters.
+   /// Creates a policy that checks the server's certificate chain.
    ///
    /// - Parameters:
-   ///   - evaluateHost: Determines whether or not the policy should evaluate the host, in addition
-   ///                   to performing the default evaluation. Defaults to `true`.
+   ///   - evaluateHost: Whether to verify the hostname. Defaults to `true`.
    public init(evaluateHost: Bool = true) {
       self.evaluateHost = evaluateHost
    }
 
    // MARK: - ServerTrustPolicy
 
+   /// Applies the system's SSL server policy to the trust object.
+   ///
+   /// - Parameters:
+   ///   - serverTrust: The trust object from the authentication challenge.
+   ///   - host: The hostname to verify when hostname checks are enabled.
+   /// - Returns: `true` if the system accepts the certificate chain under this policy.
    public func evaluate(_ serverTrust: SecTrust, for host: String) -> Bool {
       let host = host as CFString
       let policy = SecPolicyCreateSSL(true, evaluateHost ? host : nil)

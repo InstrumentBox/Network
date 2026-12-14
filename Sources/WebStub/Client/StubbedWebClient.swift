@@ -24,8 +24,10 @@
 
 import Web
 
-/// An implementation of `WebClient` that returns stubbed responses or falls requests back to other
-/// given web client.
+/// A web client that reads responses from local files or forwards requests to another client.
+///
+/// Use ``stubChain(for:)`` to register responses for each request type before executing it.
+/// See <doc:GettingStarted> for a complete test.
 public actor StubbedWebClient: WebClient {
    private var stubChainRegistry: [String: StubChain] = [:]
 
@@ -33,24 +35,23 @@ public actor StubbedWebClient: WebClient {
 
    // MARK: - Init
    
-   /// Returns a newly created instance of `StubbedWebClient` with given configuration.
+   /// Creates a client with no registered responses.
    ///
    /// - Parameters:
-   ///   - configuration: Configuration that will be used to create web client. Configuration with
-   ///                    default values by default.
+   ///   - configuration: Settings for fallback and latency. Both are disabled by default.
    public init(configuration: Configuration = Configuration()) {
       self.configuration = configuration
    }
 
    // MARK: - Registry
    
-   /// Creates and returns a chain for a given request type to be used to record responses for
-   /// requests of this type. It creates a new chain at first call and then returns it every time
-   /// this method called.
+   /// Returns the response chain for a request type, creating an empty chain if needed.
+   ///
+   /// All instances of the same request type share one chain, regardless of their parameters.
    ///
    /// - Parameters:
-   ///   - request: A request type for which chain should be created.
-   /// - Returns: A newly created or existing chain for a given request type.
+   ///   - request: The request type to look up.
+   /// - Returns: The chain registered for this type on this client.
    public func stubChain(for request: (some Request).Type) -> StubChain {
       let key = key(for: request)
       if let chain = stubChainRegistry[key] {
@@ -68,6 +69,17 @@ public actor StubbedWebClient: WebClient {
 
    // MARK: - WebClient
 
+   /// Executes the next entry in the chain for the request's type.
+   ///
+   /// For a file entry, the client calls `toURLRequest(with:)` with a `nil` base URL and
+   /// processes the saved response using the request's validator and converters.
+   ///
+   /// - Parameters:
+   ///   - request: The request to execute.
+   /// - Returns: The converted response or the result from the fallback client.
+   /// - Throws:  ``StubbedWebClientError`` if no entry is available and automatic fallback can't
+   ///            handle the request. Errors from building the request, reading or processing the
+   ///            response, and executing a fallback request also propagate to the caller.
    public func execute<SuccessObject: Sendable>(
       _ request: some Request<SuccessObject>
    ) async throws -> SuccessObject {

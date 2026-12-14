@@ -22,5 +22,8 @@
 //  THE SOFTWARE.
 //
 
-/// A protocol marker which can be used to identify request that doesn't require authorization.
+/// A marker for requests that can skip authorization.
+///
+/// The default request authorizer check in `WebCore` skips requests that conform to this
+/// protocol. Apply ``SkippedAuthorization()`` to add the conformance.
 public protocol NonAuthorizableRequest: Sendable { }

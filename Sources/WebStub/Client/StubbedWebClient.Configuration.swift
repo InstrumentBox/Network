@@ -25,23 +25,31 @@
 import Web
 
 extension StubbedWebClient {
-   /// A configuration of ``StubbedWebClient``.
+   /// Settings for forwarding requests and simulating network latency.
+   ///
+   /// Configure this object before passing it to ``StubbedWebClient``. The client stores a
+   /// reference to it, so avoid changing the settings while the client is in use.
    public class Configuration: @unchecked Sendable {
-      /// A `WebClient` to use to send requests that have no prepared local responses. Defaults to `nil`.
+      /// The client that handles explicit fallback entries and optional automatic fallback.
+      ///
+      /// Defaults to `nil`. Setting a client alone leaves automatic fallback disabled.
       public var fallbackWebClient: (any WebClient)?
 
-      /// It provides value to simulate latency when returning response from a prepared `.response`
-      /// file. Defaults to `nil`.
+      /// The delay to apply before validating a response from a file.
+      ///
+      /// Each file entry captures this policy at registration. The default is `nil`, which
+      /// adds no delay.
       public var latency: (any Latency)?
 
-      /// Value that controls if requests should be sent to a fallback web client if no chain or
-      /// records in the chain was found. Requires `fallbackWebClient` property to be set. `False` by
-      /// default.
+      /// Whether to forward a request when its chain is missing or empty.
+      ///
+      /// Defaults to `false`. If ``fallbackWebClient`` is `nil`, the client throws
+      /// ``StubbedWebClientError`` for these requests even when this setting is `true`.
       public var fallbackRequestsIfNoResponsesRegistered = false
 
       // MARK: - Init
 
-      /// Creates and returns a new instance of `StubbedWebClient.Configuration`.
+      /// Creates a configuration with no fallback client or simulated delay.
       public init() { }
    }
 }

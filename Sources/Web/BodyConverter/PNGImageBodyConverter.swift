@@ -26,28 +26,34 @@
 
 import UIKit
 
-/// An error that is thrown when `PNGImageBodyConverter` is failed.
+/// An error that can occur when encoding an image as PNG.
 public enum PNGImageBodyConverterError: Error {
-   /// Thrown when can't convert image to data.
+   /// UIKit couldn't encode the supplied image as PNG.
    case cannotConvertToData(UIImage)
 }
 
-/// A body converter that take an png image and converts it to a body data. The MIME type of a
-/// result is *image/png*.
+/// Encodes a `UIImage` as PNG data.
 ///
-/// - Note: This converter is only available on platforms that support `UIKit`.
+/// This converter is available on platforms that support UIKit.
 public struct PNGImageBodyConverter: BodyConverter {
    // MARK: - Init
 
-   /// Creates and returns an instance of `PNGImageBodyConverter` with given parameters.
+   /// Creates a converter that encodes images as PNG.
    public init() { }
 
    // MARK: - BodyConverter
 
+   /// The media type `image/png`.
    public var contentType: String {
       "image/png"
    }
 
+   /// Encodes an image as PNG data.
+   ///
+   /// - Parameters:
+   ///   - body: The image to encode.
+   /// - Returns: The PNG representation of the image.
+   /// - Throws:  `PNGImageBodyConverterError.cannotConvertToData` if encoding fails.
    public func convert(_ body: UIImage) throws -> Data {
       guard let pngData = body.pngData() else {
          throw PNGImageBodyConverterError.cannotConvertToData(body)

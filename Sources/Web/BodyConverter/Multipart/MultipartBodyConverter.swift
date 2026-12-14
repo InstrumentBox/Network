@@ -25,28 +25,26 @@
 import Foundation
 
 extension MultipartBodyConverter {
-   /// Kind of multipart content on which resulting *Content-Type* depends.
+   /// The multipart media type that describes how the parts relate to each other.
    public enum ContentTypeKind: Sendable {
-      /// Content type kind that is intended to be used for e-mails. *Content-Type* is
-      /// *multipart/alternative*.
+      /// Interchangeable representations of the same content (`multipart/alternative`).
       case alternative
 
-      /// Content type kind that is intended to be used for web-forms. *Content-Type* is
-      /// *multipart/form-data*.
+      /// Named form fields and file uploads (`multipart/form-data`).
       case formData
 
-      /// Content type kind that is intended to be used for e-mails. *Content-Type* is
-      /// *multipart/mixed*.
+      /// Independent parts bundled in one message (`multipart/mixed`).
       case mixed
 
-      /// Content type kind that is intended to be used for e-mails. *Content-Type* is
-      /// *multipart/related*.
+      /// Parts that form a single resource (`multipart/related`).
       case related
    }
 }
 
-/// A body converter that takes an array of `BodyPart` and converts it a body data. The MIME type
-/// of a result depends on `ContentTypeKind`.
+/// Combines a sequence of parts into one multipart request body.
+///
+/// Each converter generates a boundary string and uses it in both the body and the
+/// `Content-Type` header. See <doc:Multipart> for a file upload example.
 public struct MultipartBodyConverter: BodyConverter {
    private let contentTypeKind: ContentTypeKind
    private let boundary: String
@@ -55,15 +53,12 @@ public struct MultipartBodyConverter: BodyConverter {
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `MultipartBodyConverter` with a given parameters.
-   ///
-   /// Preamble and epilogue parameters may be useful with `mixed`, `alternative` or `related`
-   /// content types.
+   /// Creates a multipart converter with a unique boundary.
    ///
    /// - Parameters:
-   ///   - contentTypeKind: The kind of content. Defaults to `.formData`.
-   ///   - preamble: A string to be added before the first boundary. Defaults to `"\r\n"`.
-   ///   - epilogue: A string to be added after the last boundary. Defaults to `"\r\n"`.
+   ///   - contentTypeKind: The multipart media type. Defaults to `.formData`.
+   ///   - preamble: Text to include before the first boundary. Defaults to `"\r\n"`.
+   ///   - epilogue: Text to include after the closing boundary. Defaults to `"\r\n"`.
    public init(
       contentTypeKind: ContentTypeKind = .formData,
       preamble: String? = "\r\n",
@@ -91,6 +86,7 @@ public struct MultipartBodyConverter: BodyConverter {
 
    // MARK: - BodyConverter
 
+   /// The multipart media type, including the boundary parameter.
    public var contentType: String {
       switch contentTypeKind {
          case .alternative:
@@ -104,6 +100,12 @@ public struct MultipartBodyConverter: BodyConverter {
       }
    }
 
+   /// Encodes the parts in order, separating them with the converter's boundary.
+   ///
+   /// - Parameters:
+   ///   - body: The parts to include in the message.
+   /// - Returns: The complete multipart body in memory.
+   /// - Throws:  An error if any part fails to encode.
    public func convert(_ body: [any BodyPart]) throws -> Data {
       var bodyData = Data()
 

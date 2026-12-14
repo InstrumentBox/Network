@@ -1,12 +1,13 @@
 # Authorize Requests
 
-Use a request authorizer to add an authorization header to outgoing requests.
+Add an HTTP header to requests that need credentials, and skip it for public endpoints.
 
-## Implement a Request Authorizer
+## Supply a Bearer Token
 
-Conform to ``RequestAuthorizer`` and return an ``AuthorizationHeader`` from
-`authorizationHeader(for:)`. This method is asynchronous, so you can fetch a token
-from the keychain or refresh an expired token before returning the header.
+Implement ``RequestAuthorizer`` to supply a header just before the client sends a request.
+The client awaits `authorizationHeader(for:)`, so you can read the token from the keychain
+or refresh it if it has expired. If the method throws, the client propagates the error
+without sending the request.
 
 ```swift
 import Foundation
@@ -20,11 +21,7 @@ struct BearerAuthorizer: RequestAuthorizer {
       .bearerAuthorization(token)
    }
 }
-```
 
-Set the authorizer on the configuration before creating the client.
-
-```swift
 func makeClient(token: String) -> URLSessionWebClient {
    let configuration: URLSessionWebClient.Configuration = .default
    configuration.baseURL = URL(string: "https://api.example.com/")
@@ -33,11 +30,17 @@ func makeClient(token: String) -> URLSessionWebClient {
 }
 ```
 
-## Skip Authorization for Individual Requests
+Pass the token alone. ``AuthorizationHeader/bearerAuthorization(_:)`` adds the `Bearer` prefix.
+For HTTP Basic authentication, pass the Base64-encoded `username:password` string to
+``AuthorizationHeader/basicAuthorization(_:)``.
 
-For a public endpoint, combine `@SkippedAuthorization` with the HTTP method macro.
-Here `@GET` generates the request and `@SkippedAuthorization` adds conformance to
-`NonAuthorizableRequest`.
+The client appends the header value to the request. If the authorizer supplies
+`Authorization`, leave that field out of the request's own headers.
+
+## Skip Authorization for Public Endpoints
+
+By default, the authorizer adds its header to every request except those that conform to
+`NonAuthorizableRequest`. Use `@SkippedAuthorization` to add that conformance.
 
 ```swift
 struct APIError: Error, Decodable {
@@ -49,7 +52,9 @@ struct APIError: Error, Decodable {
 struct ServiceStatusRequest { }
 ```
 
-If you implement `Request` yourself, you can also declare conformance to
-`NonAuthorizableRequest` directly. The default implementation of `needsAuthorization(for:)`
-returns `false` for these requests, so the client skips the authorizer's header.
-If you override this method, check for `NonAuthorizableRequest` to retain that behavior.
+You can also conform to `NonAuthorizableRequest` directly. If you override
+`needsAuthorization(for:)`, check for that conformance to keep the same behavior.
+Skipping authorization leaves any headers you added to the request in place.
+
+The default implementation of `needsAuthorization(for:)` doesn't check the destination
+host. Use a separate client for services that shouldn't receive the token.

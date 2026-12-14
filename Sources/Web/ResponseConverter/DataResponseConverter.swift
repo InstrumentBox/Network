@@ -24,15 +24,20 @@
 
 import Foundation
 
-/// A response converter that just returns response body.
+/// Returns the response body as raw bytes.
 public struct DataResponseConverter: ResponseConverter {
    // MARK: - Init
 
-   /// Creates and returns an instance of `DataResponseConverter`.
+   /// Creates a converter for binary responses.
    public init() { }
 
    // MARK: - ResponseConverter
 
+   /// Extracts the body without decoding it.
+   ///
+   /// - Parameters:
+   ///   - response: The HTTP response to read.
+   /// - Returns: The bytes in the response body.
    public func convert(_ response: Response) throws -> Data {
       response.body
    }

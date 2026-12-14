@@ -1,44 +1,67 @@
-# Take More Control
+# Queue Responses and Forward Requests
 
-Read how to gain more control over stubbing responses.
+Choose what happens on each call, including when to hand a request to another client.
 
-## Overview
+## Queue Responses for One Request Type
 
-As you remember from <doc:GettingStarted>, you need to register responses in a chain for a request.
-The chain allows you to use each stubbed response a given number of times and combine stubbed 
-responses with responses from your server which may be useful e.g. in case of integration testing.
-
-## How to make responses chain
+Suppose your app retries failed requests. Use the same error response for the first two
+attempts, return a success response on the third, and forward later requests to another
+`WebClient`.
 
 ```swift
-let configuration = StubbedWebClient.Configuration()
-configuration.fallbackWebClient = <web client>
-let client = StubbedWebClient(configuration: configuration)
+import Foundation
+import Web
+import WebStub
 
-let chain = await client.stubChain(for: SomeObjectRequest.self)
-await chain.registerResponse(at: <URL to file with a successful response>, usageCount: 3)
-await chain.registerResponse(at: <URL to file with an API error>)
-try await chain.registerFallbackResponse()
+func makeRetryClient(
+   for requestType: (some Request).Type,
+   failure: URL,
+   success: URL,
+   fallback: some WebClient
+) async throws -> StubbedWebClient {
+   let configuration = StubbedWebClient.Configuration()
+   configuration.fallbackWebClient = fallback
+   let client = StubbedWebClient(configuration: configuration)
+
+   let chain = await client.stubChain(for: requestType)
+   await chain.registerResponse(at: failure, usageCount: 2)
+   await chain.registerResponse(at: success)
+   try await chain.registerFallbackResponse()
+   return client
+}
 ```
 
-**Note:** `registerFallbackResponse()` throws error if `fallbackWebClient` is not provided by 
-configuration.
+Pass the request type, such as `ArticleRequest.self` from <doc:GettingStarted>, the two file
+URLs, and a fallback client. For sequential calls, the chain uses the entries in this order.
 
-In the case above `StubbedWebClient` will return succeeded response with some object 3 times, then it 
-will throw an API error, and then it will use your server to receive responses to a request.
+| Call             | Response                                     |
+| ---------------- | -------------------------------------------- |
+| First and second | The file at `failure`                        |
+| Third            | The file at `success`                        |
+| Fourth and later | The result of calling `fallback.execute(_:)` |
 
-Also you can reset whole chain by using 
-```swift  
-await chain.reset()
-``` 
-method and create new chain of responses.
+Each call counts as a use, even if it throws. The caller decides when to retry. The final
+entry repeats until you append another entry or call `await chain.reset()`. Resetting removes
+all entries while keeping the chain registered for that request type.
 
-## Fallback all requests
+To register a fallback entry, set `fallbackWebClient` before you create the client. Otherwise,
+`registerFallbackResponse(usageCount:)` throws
+``StubChainError/cannotRegisterFallbackExecution``.
 
-In some cases you may want to fallback all requests responses to which are not registered. To do 
-this you need to enable corresponding setting in `StubbedWebClient.Configuration` that's disabled 
-by default.
+## Forward Requests Without a Stub
+
+By default, the client throws ``StubbedWebClientError`` if the request type has no chain or its
+chain is empty. If you want those requests to reach another client, enable automatic fallback.
 
 ```swift
-configuration.fallbackRequestsIfNoResponsesRegistered = true
+func makeClient(forwardingTo fallback: some WebClient) -> StubbedWebClient {
+   let configuration = StubbedWebClient.Configuration()
+   configuration.fallbackWebClient = fallback
+   configuration.fallbackRequestsIfNoResponsesRegistered = true
+   return StubbedWebClient(configuration: configuration)
+}
 ```
+
+Automatic fallback applies only when there's no entry to run. If a registered file is missing
+or malformed, the client propagates the error. Leave automatic fallback disabled in tests that
+must catch unexpected requests.

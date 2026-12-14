@@ -1,19 +1,33 @@
-# Logging
+# Log Requests and Responses
 
-*Network* libraries allow you to see tracing of each ``Request`` sent by a web client 
-and each ``Response`` received from a server. It uses *debug* logging level and shows detailed 
-description of request and response. As these logs doesn't make sense in production, they work only 
-when you run your app from Xcode.
+Inspect the HTTP method, URL, headers, and body size of requests and responses in the
+Xcode console.
 
-## Enable logging
+## Enable Logging
 
-To enable logging you need to set environment variable `NETWORK_LOGGING` to `ON` or `ON CURL` in
-settings of your build scheme. Regardless value of variable each response will be logged. In case of
-`ON` value each request will be logged in the form of list of request's values. In case of `ON CURL`
-each request will be logged in the form of *cURL* command.
+In Xcode, choose **Product → Scheme → Edit Scheme…**. Select **Run → Arguments**, then add
+`NETWORK_LOGGING` under **Environment Variables**. Choose one of these values and relaunch
+the app.
 
-## Logs filtering
+| Value     | Request output                                    | Response output            |
+|-----------|---------------------------------------------------|----------------------------|
+| `ON`      | Method, URL, headers, and body size               | Status, headers, body size |
+| `ON CURL` | A curl command that includes the request body     | Status, headers, body size |
 
-Loggers use *InstrumentBox.Network.WebCore* and *InstrumentBox.Network.WebStub* subsystems and
-*Request*, *Request cURL*, and *Response* categories. So you are allowed to filter logs using this
-values.
+Size summaries appear only for nonempty bodies. The curl command includes the bytes of a
+nonempty request body. The response log never includes the body itself.
+
+The clients read the process environment when they first create a logger. To turn logging
+off, remove or disable the variable and relaunch. You can also set the same variable when
+launching a process outside Xcode.
+
+> Important: URLs, headers, and request bodies can contain credentials and personal data.
+> Review the output before sharing it. Check quoting and remove sensitive values before
+> running a logged curl command.
+
+## Filter the Output
+
+Both `URLSessionWebClient` and `StubbedWebClient` write trace messages to the
+`InstrumentBox.Network.WebCore` subsystem. Filter by `Request`, `Request cURL`, or `Response`
+to see one category. The request type in each message helps you match a response to the
+code that sent the request.

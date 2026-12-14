@@ -24,44 +24,40 @@
 
 import Foundation
 
-/// A protocol that describes every request sent by a `WebClient`.
+/// An HTTP operation that specifies how to build the request and interpret the response.
+///
+/// Declare a request with an HTTP method macro or implement this protocol directly.
+/// See <doc:FirstRequest> for both approaches.
 public protocol Request<SuccessObject>: Sendable {
-   /// A type of object that is expected in case of successful request execution.
+   /// The value the client returns when the request succeeds.
    associatedtype SuccessObject: Sendable
 
-   /// A type of object that is expected in case of invalid server response, e.g. some API error.
-   /// Designed to be thrown by ``WebClient``.
+   /// The error the client throws when the validator selects the error converter.
    associatedtype ErrorObject: Error
 
-   /// A response converter that is used to convert server response in case when response
-   /// validator tells that response is successful (e.g *Content-Type* and *Accept* headers match
-   /// and status code is 2xx).
+   /// The converter that reads a successful response and produces a ``SuccessObject``.
    var successObjectResponseConverter: any ResponseConverter<SuccessObject> { get }
 
-   /// A response converter that is used to convert server response in case when response
-   /// validator tells that response is not successful (e.g *Content-Type* and *Accept* headers
-   /// match and status code is not 2xx).
+   /// The converter that reads an API error response and produces an ``ErrorObject``.
    var errorObjectResponseConverter: any ResponseConverter<ErrorObject> { get }
 
-   /// A validator that check incoming response for a validity and gives disposition what way a
-   /// `WebClient` should use to complete response processing.
+   /// The validator that decides how to process a response.
    ///
-   /// Response validator is an object that tells if `WebClient` should either complete with
-   /// validation error, or parse response and return object, or parse response and throw API error.
+   /// A validator can select either converter or reject the response before conversion.
+   /// The default is ``StatusCodeContentTypeResponseValidator``.
    var responseValidator: any ResponseValidator { get }
 
-   /// The point where you need to create and return an instance of `URLRequest` with appropriate
-   /// URL, method, headers, and body.
+   /// Builds the URL request for this operation.
    ///
    /// - Parameters:
-   ///   - baseURL: A base URL from a configuration of a `WebClient`.
-   /// - Returns: An instance of `URLRequest`.
-   /// - Throws: An error occurred during `URLRequest` instantiation process.
+   ///   - baseURL: The client's base URL for relative paths, or `nil` if none is available.
+   /// - Returns: A request with the URL, HTTP method, headers, and body to send.
+   /// - Throws:  An error if the URL, parameters, or body can't be encoded.
    func toURLRequest(with baseURL: URL?) throws -> URLRequest
 }
 
 extension Request {
-   /// Returns ``StatusCodeContentTypeResponseValidator``.
+   /// The default validator, which checks the status code and the response's media type.
    public var responseValidator: any ResponseValidator {
       StatusCodeContentTypeResponseValidator()
    }

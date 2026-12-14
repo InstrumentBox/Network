@@ -24,13 +24,15 @@
 
 import Foundation
 
-/// A protocol you need to implement to perform server trust evaluation.
+/// Decides whether the client can trust a server for a particular host.
+///
+/// Register policies by hostname with ``ServerTrustURLAuthenticationHandler``.
 public protocol ServerTrustPolicy: Sendable {
-   /// Evaluates given server trust for given host.
+   /// Evaluates the certificate chain for a server trust challenge.
    ///
    /// - Parameters:
-   ///   - serverTrust: A `SecTrust` to evaluate.
-   ///   - host: A host, for which `SecTrust` will be evaluated.
-   /// - Returns: `true` if server trust is valid for host, otherwise `false`.
+   ///   - serverTrust: The trust object from the authentication challenge.
+   ///   - host: The hostname from the challenge's protection space.
+   /// - Returns: `true` to accept the server or `false` to cancel the challenge.
    func evaluate(_ serverTrust: SecTrust, for host: String) -> Bool
 }

@@ -24,13 +24,11 @@
 
 import Foundation
 
-/// A policy that uses pinned certificates to evaluate the server trust.
+/// A policy that requires a trusted certificate chain containing a pinned certificate.
 ///
-/// The server trust is considered valid if one of the pinned certificates match one of the server
-/// certificates. By evaluating both the certificate chain and host, certificate pinning provides
-/// a very secure form of server trust evaluation mitigating most, if not all, MITM attacks.
-/// Applications are encouraged to always validate the host and require a valid certificate chain
-/// in production environments.
+/// The policy compares the encoded certificates byte for byte. A renewed certificate
+/// can fail the comparison even when its public key stays the same. Include the replacement
+/// certificate in your pins before the server switches to it.
 public final class PinnedCertsServerTrustPolicy: ServerTrustPolicy {
    private let certs: [SecCertificate]
    private let evaluateHost: Bool
@@ -38,16 +36,14 @@ public final class PinnedCertsServerTrustPolicy: ServerTrustPolicy {
 
    // MARK: - Init
 
-   /// Creates and returns a `PinnedCertsServerTrustPolicy` with provided parameters.
+   /// Creates a certificate pinning policy.
    ///
    /// - Parameters:
-   ///   - certs: Array of `SecCertificate`s to use to evaluate the trust. Defaults to all
-   ///            .cer/.CER, .crt/.CRT, .der/.DER certificates included in the main bundle.
-   ///   - evaluateHost: Determines whether or not the policy should evaluate the host, in addition
-   ///                   to performing the default evaluation. Defaults to `true`.
-   ///   - allowSelfSigned: Adds the provided certificates as anchors for the trust evaluation,
-   ///                      allowing self-signed certificates to pass. Defaults to `false`.
-   ///                      **Don't use this setting in production!**
+   ///   - certs: The certificates to pin. Defaults to the certificates that
+   ///            `SecCertificate.all(in:)` loads from the main bundle.
+   ///   - evaluateHost: Whether to verify the hostname. Defaults to `true`.
+   ///   - allowSelfSigned: Whether to use the pinned certificates as the only trust anchors.
+   ///                      Defaults to `false`. Use this option only for testing.
    public init(
       certs: [SecCertificate] = SecCertificate.all(),
       evaluateHost: Bool = true,
@@ -60,6 +56,12 @@ public final class PinnedCertsServerTrustPolicy: ServerTrustPolicy {
 
    // MARK: - ServerTrustPolicy
 
+   /// Checks the certificate chain and compares each certificate with the pins.
+   ///
+   /// - Parameters:
+   ///   - serverTrust: The trust object from the authentication challenge.
+   ///   - host: The hostname to verify when hostname checks are enabled.
+   /// - Returns: `true` if the chain passes trust evaluation and contains a pinned certificate.
    public func evaluate(_ serverTrust: SecTrust, for host: String) -> Bool {
       let host = host as CFString
       let policy = SecPolicyCreateSSL(true, evaluateHost ? host : nil)

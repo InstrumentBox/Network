@@ -1,27 +1,36 @@
 # ``WebStub``
 
-*WebStub* is a library that provides  implementation of *WebClient* that allows to return prepared 
-responses from a file or to fall requests back to an other web client. Built on top of new 
-concurrency model introduced in Swift 5.5.
+Test how your app handles HTTP responses using local files.
+
+## Overview
+
+Use ``StubbedWebClient`` anywhere your app accepts a `WebClient`. Each request type has its own
+``StubChain``. Register a response file to test a single outcome, or queue several files to
+simulate a failure followed by a successful retry.
+
+The client runs the request's usual validation and conversion logic. You can also simulate
+a delay or forward selected requests to another client.
 
 ## Topics
 
-### Getting Started
+### Stubbing Requests
 
 - <doc:GettingStarted>
 - <doc:TakeMoreControl>
-
 - ``StubbedWebClient``
+- ``StubbedWebClient/Configuration``
 - ``StubChain``
-- ``FilenameRequestExecutionError``
-- ``ResponseParserError``
-- ``StubChainError``
-- ``StubbedWebClientError``
 
-### Latency
+### Simulating Latency
 
 - <doc:CustomizeLatency>
-
 - ``Latency``
 - ``ExactLatency``
 - ``RandomLatency``
+
+### Handling Errors
+
+- ``StubbedWebClientError``
+- ``StubChainError``
+- ``FilenameRequestExecutionError``
+- ``ResponseParserError``

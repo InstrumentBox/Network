@@ -24,19 +24,24 @@
 
 import Web
 
-/// A protocol you need to implement and set to `URLSessionWebClient.Configuration` to handle
-/// authentication challenges.
+/// Recognizes responses that require a second factor and handles the challenge.
+///
+/// Install the handler on ``URLSessionWebClient/Configuration/twoFactorAuthenticationHandler``.
+/// See <doc:Handle2FAChallenge> for a one-time code example.
 public protocol TwoFactorAuthenticationHandler: AnyObject, Sendable {
-   /// Checks response and returns flag if 2FA process needs to be started.
+   /// Checks whether the server is asking for a second factor.
    ///
    /// - Parameters:
-   ///   - response: Response that needs to be check if 2FA process should be started.
-   /// - Returns: `true` if 2FA handling needs to be started, otherwise `false`.
+   ///   - response: The HTTP response before validation or conversion.
+   /// - Returns: `true` to start a challenge, or `false` to continue with normal validation.
    func responseRequiresTwoFactorAuthentication(_ response: Response) -> Bool
 
-   /// Starting point of 2FA challenge handling process.
+   /// Starts handling a challenge while the client waits for the result.
+   ///
+   /// You can start a task here to prompt the user and submit a code. On every path,
+   /// call `complete(with:)` or `cancel()` on the challenge to resume the client.
    ///
    /// - Parameters:
-   ///   - challenge: 2FA challenge that needs to be authenticated or cancelled.
+   ///   - challenge: The challenge for the request that triggered authentication.
    func handle(_ challenge: TwoFactorAuthenticationChallenge)
 }

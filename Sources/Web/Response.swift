@@ -24,29 +24,29 @@
 
 import Foundation
 
-/// An object that represent an HTTP response.
+/// An HTTP response and the request that produced it.
 public final class Response: Equatable, Sendable {
-   /// The request that was sent in order to receive a response.
+   /// The request associated with this response.
    public let request: URLRequest
 
-   /// Status code a response.
+   /// The HTTP status code, such as 200 or 404.
    public let statusCode: Int
 
-   /// Header fields of a response.
+   /// The response headers, keyed by field name.
    public let headers: [String: String]
 
-   /// The data that represents body of response.
+   /// The response body, which may be empty.
    public let body: Data
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `Response` with give values.
+   /// Creates a response from an HTTP request and the data returned for it.
    ///
    /// - Parameters:
-   ///   - request: The request that was sent in order to receive a response.
-   ///   - statusCode: Status code a response.
-   ///   - headers: Header fields of a response.
-   ///   - body: The data that represents body of response.
+   ///   - request: The request that produced the response.
+   ///   - statusCode: The HTTP status code.
+   ///   - headers: The response headers.
+   ///   - body: The raw bytes of the response body.
    public init(request: URLRequest, statusCode: Int, headers: [String: String], body: Data) {
       self.request = request
       self.statusCode = statusCode
@@ -56,14 +56,14 @@ public final class Response: Equatable, Sendable {
 
    // MARK: - Equatable
 
-   /// Compares two instances of a `Response`.
+   /// Compares two responses by request URL, status code, headers, and body.
    ///
-   /// It uses `statusCode`, `headers`, `body`, and `request.url` properties to compare responses.
+   /// The comparison ignores the request's method, headers, and body.
    ///
    /// - Parameters:
-   ///   - lhs: The first instance of a `Response` to compare.
-   ///   - rhs: The second instance of a `Response` to compare.
-   /// - Returns: `true` if instances are equal, otherwise `false`.
+   ///   - lhs: The first response.
+   ///   - rhs: The second response.
+   /// - Returns: `true` if the request URLs and all three response fields match.
    public static func ==(lhs: Response, rhs: Response) -> Bool {
       lhs.request.url == rhs.request.url &&
       lhs.statusCode == rhs.statusCode &&

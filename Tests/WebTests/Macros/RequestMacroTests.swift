@@ -135,6 +135,7 @@ struct RequestMacroTests {
          struct Update {
             @Path("id") let itemID: Int
             @Query let query: String?
+            @Query let page = 2
             @Header("Version") let version: String
             @Body let payload: Page<Item>
          }
@@ -143,6 +144,7 @@ struct RequestMacroTests {
          struct Update {
             let itemID: Int
             let query: String?
+            let page = 2
             let version: String
             let payload: Page<Item>
          }
@@ -167,6 +169,7 @@ struct RequestMacroTests {
                if let value = self.query {
                   query["query"] = value
                }
+               query["page"] = self.page
                let url = try Foundation::URL(path: path, baseURL: baseURL, query: query)
                var headers: [String: String] = ["Accept": "application/json"]
                headers["Version"] = self.version
@@ -180,6 +183,15 @@ struct RequestMacroTests {
             }
          }
          """,
+         diagnostics: [
+            DiagnosticSpec(
+               id: .init(domain: "WebMacros", id: "constantQuery"),
+               message: "Consider moving a constant query item to the request path",
+               line: 6,
+               column: 4,
+               severity: .remark
+            )
+         ],
          macros: macros,
          indentationWidth: .spaces(3)
       )

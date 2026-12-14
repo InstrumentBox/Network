@@ -25,26 +25,22 @@
 @preconcurrency
 import Foundation
 
-/// A policy that uses the pinned public keys to validate the server trust.
+/// A policy that requires a trusted certificate chain containing a pinned public key.
 ///
-/// The server trust is considered valid if one of the pinned public keys match one of the server
-/// certificate public keys. By evaluating both the certificate chain and host, public key pinning
-/// provides a very secure form of server trust evaluation mitigating most, if not all, MITM
-/// attacks. Applications are encouraged to always evaluate the host and require a valid certificate
-/// chain in production environments.
+/// A renewed certificate can still match a pin if it uses the same key. Include the
+/// replacement public key in your pins before rotating keys on the server.
 public final class PublicKeysServerTrustPolicy: ServerTrustPolicy {
    private let keys: [SecKey]
    private let evaluateHost: Bool
 
    // MARK: - Init
 
-   /// Creates and returns a `PublicKeysServerTrustPolicy` with provided parameters.
+   /// Creates a public key pinning policy.
    ///
    /// - Parameters:
-   ///   - keys: Array of `SecKey`s to use to evaluate public keys. Defaults to public keys of all
-   ///           certificates included in the main bundle.
-   ///   - evaluateHost: Determines whether or not the policy should evaluate the host, in addition
-   ///                   to performing the default evaluation. Defaults to `true`.
+   ///   - keys: The public keys to pin. Defaults to the keys that
+   ///           `SecKey.allPublicKeys(in:)` loads from certificates in the main bundle.
+   ///   - evaluateHost: Whether to verify the hostname. Defaults to `true`.
    public init(keys: [SecKey] = SecKey.allPublicKeys(), evaluateHost: Bool = true) {
       self.keys = keys
       self.evaluateHost = evaluateHost
@@ -52,6 +48,12 @@ public final class PublicKeysServerTrustPolicy: ServerTrustPolicy {
 
    // MARK: - ServerTrustPolicy
 
+   /// Checks the certificate chain and compares its public keys with the pins.
+   ///
+   /// - Parameters:
+   ///   - serverTrust: The trust object from the authentication challenge.
+   ///   - host: The hostname to verify when hostname checks are enabled.
+   /// - Returns: `true` if the chain passes trust evaluation and contains a pinned public key.
    public func evaluate(_ serverTrust: SecTrust, for host: String) -> Bool {
       let host = host as CFString
       let policy = SecPolicyCreateSSL(true, evaluateHost ? host : nil)

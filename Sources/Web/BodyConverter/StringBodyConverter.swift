@@ -24,26 +24,25 @@
 
 import Foundation
 
-/// An error that is thrown when `StringBodyConverter` is failed.
+/// An error that can occur when encoding a string as a request body.
 public enum StringBodyConverterError: Error {
-   /// Thrown when can't convert string to data.
+   /// The converter couldn't represent the supplied string in the selected encoding.
    case cannotConvertToData(String)
 }
 
-/// A body converter that takes a string and converts it to a body data. The MIME type of a result
-/// is *text/plain*.
+/// Encodes plain text using the character encoding you specify.
 public struct StringBodyConverter: BodyConverter {
    private let encoding: String.Encoding
    private let allowLossyConversion: Bool
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `StringBodyConverter` with given parameters.
+   /// Creates a plain text converter.
    ///
    /// - Parameters:
-   ///   - encoding: A string encoding. For possible values, see `String.Encoding`.
-   ///   - allowLossyConversion: If `true`, then allows characters to be removed or altered in
-   ///                           conversion.
+   ///   - encoding: The character encoding for the body. Defaults to UTF-8.
+   ///   - allowLossyConversion: Whether to replace or omit characters that the encoding
+   ///                           can't represent. Defaults to `false`.
    public init(encoding: String.Encoding = .utf8, allowLossyConversion: Bool = false) {
       self.encoding = encoding
       self.allowLossyConversion = allowLossyConversion
@@ -51,10 +50,17 @@ public struct StringBodyConverter: BodyConverter {
 
    // MARK: - BodyConverter
 
+   /// The media type `text/plain` without a charset parameter.
    public var contentType: String {
       "text/plain"
    }
 
+   /// Encodes the string using the selected character encoding.
+   ///
+   /// - Parameters:
+   ///   - body: The text to send.
+   /// - Returns: The encoded text.
+   /// - Throws:  `StringBodyConverterError.cannotConvertToData` if encoding fails.
    public func convert(_ body: String) throws -> Data {
       guard let data = body.data(using: encoding, allowLossyConversion: allowLossyConversion) else {
          throw StringBodyConverterError.cannotConvertToData(body)

@@ -1,60 +1,99 @@
-# Create URL and URLRequest
+# Build a URL and an HTTP Request
 
-Read how to create different requests you may want to send in convenient way.
+Use the Foundation initializers in `Web` to resolve paths, encode query items, and build
+requests with or without a body.
 
-## Create a URL
+## Resolve a Relative Path
 
-*Web* library has convenience initializers to simplify creation process of `URL`.
-
-The first initializer for `URL` is
-
-```swift
-URL(path: String, baseURL: URL?) throws
-```
-
-This init is similar to `URL(string:relativeURL)` but throws error instead of returning `nil`
-
-The second one is
+When your API has a common path prefix, end the base URL with `/` and start the request
+path with the first segment you want to append.
 
 ```swift
-URL(path: String, baseURL: URL?, query: [String: any Sendable], encoder: URLEncoder = URLEncoder()) throws
+import Foundation
+import Web
+
+let baseURL = URL(string: "https://api.example.com/v1/")
+let articleURL = try URL(path: "articles/42", baseURL: baseURL)
 ```
 
-It allows you to create `URL` with percent encoded query string. `URLEncoder`'s behavior can be 
-customized for one case by using `URLEncoder(arrayKeyEncoding:boolEncoding:)` initializer, or 
-globally by setting `URLEncoder.arrayKeyEncoding` and `URLEncoder.boolEncoding`
+The following examples all use the same host.
 
-## Create a Request
+| Base URL path | Request path   | Resolved path     |
+|---------------|----------------|-------------------|
+| `/v1/`        | `articles/42`  | `/v1/articles/42` |
+| `/v1`         | `articles/42`  | `/articles/42`    |
+| `/v1/`        | `/articles/42` | `/articles/42`    |
 
-*Web* library also has convenience initializers to simplify creation process of `URLRequest`. So 
-let's take a look at initializers for `URLRequest`
+An absolute URL such as `https://files.example.com/image.png` supplies its own host.
+If Foundation can't construct the URL, the initializer throws ``URLConstructionError``.
 
-The first one is
+When a value can contain a slash, encode it as a single segment before interpolating it.
+For example, the following URL ends in `/articles/a%2Fb`.
 
 ```swift
-URLRequest(url: URL, method: Method, headers: [String: String]? = nil)
+let slug = try URLEncoder.encodePathSegment("a/b")
+let bySlug = try URL(path: "articles/\(slug)", baseURL: baseURL)
 ```
 
-that just create a request with url, method, and header fields. *Web* has all default HTTP 
-methods but you can use your own if you need it
+A request declared with `@Path` already performs this step. Pass the original value to the
+property to avoid encoding it twice.
+
+## Add Query Items
+
+Pass unescaped names and values in `query`. The initializer appends them to any query items
+already present in the path. In this example the query becomes `sort=date&page=2&q=red%20fox`.
 
 ```swift
-extension Method {
-   static let myOwnMethod = Method("MY_OWN_METHOD")
-}
+let searchURL = try URL(
+   path: "articles?sort=date",
+   baseURL: baseURL,
+   query: ["q": "red fox", "page": 2]
+)
 ```
 
-The second `URLRequest`'s initializer is
+By default, ``URLEncoder`` adds `[]` to array keys and writes Boolean values as `true` and
+`false`. If the server expects repeated keys and numeric flags, configure an encoder for
+that request.
 
 ```swift
-URLRequest<Body>(
-   url: URL, 
-   method: Method, 
-   headers: [String: String]? = nil, 
-   body: Body,
-   converter: some BodyConverter<Body>
-) throws
+let encoder = URLEncoder(
+   arrayKeyEncoding: URLEncoder.NoBracketsArrayKeyEncoding(),
+   boolEncoding: URLEncoder.NumericBoolEncoding()
+)
+let filteredURL = try URL(
+   path: "articles",
+   baseURL: baseURL,
+   query: ["tag": ["swift", "ios"], "published": true],
+   encoder: encoder
+)
 ```
 
-that does the same as the first one and in addition uses body converter to set request's body and 
-add `Content-Type` header.
+The resulting query is `published=1&tag=swift&tag=ios`. You can also set
+`URLEncoder.arrayKeyEncoding` and `URLEncoder.boolEncoding` at startup to change the
+defaults for new encoders. Set them before any concurrent code starts using the encoder.
+
+## Choose a Method and Headers
+
+Use a built-in ``Method`` or supply a custom one, such as `Method("PROPFIND")`.
+
+```swift
+let search = URLRequest(
+   url: searchURL,
+   method: .get,
+   headers: ["Accept": "application/json"]
+)
+```
+
+To send a body, pass a value and a converter. The converter encodes the body and supplies
+the `Content-Type` header. Leave that header out of the dictionary to avoid adding it twice.
+
+```swift
+let update = try URLRequest(
+   url: articleURL,
+   method: .patch,
+   body: ["title": "A revised title"],
+   converter: JSONEncoderBodyConverter()
+)
+```
+
+See <doc:ConvertBody> for other encodings and <doc:Multipart> for file uploads.

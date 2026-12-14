@@ -24,23 +24,32 @@
 
 import Foundation
 
-/// An error that is thrown when URL encoding is failed.
+/// An error that occurs when encoding a URL component.
 public enum URLEncoderError: Error {
-   /// Thrown when can't encode string using percent encoding.
+   /// The supplied string couldn't be percent-encoded or the path segment was empty.
    case cannotPercentEncode(String)
 }
 
-/// An object that encodes instances of `[String: any Sendable]` into URL-encoded query strings.
+/// An encoder for URL queries and form data.
+///
+/// Use ``encode(_:)`` for a dictionary of parameters and ``encodePathSegment(_:)`` for an
+/// individual path value. See <doc:CreateURLRequest> for examples.
 public final class URLEncoder: Sendable {
-   /// Global setting for array key encoding. Defaults to ``BracketsArrayKeyEncoding``.
+   /// The default array key format for new encoders.
+   ///
+   /// The initial setting is ``BracketsArrayKeyEncoding``. Set this value at startup before
+   /// creating encoders concurrently.
    nonisolated(unsafe)
    public static var arrayKeyEncoding: any ArrayKeyEncoding = BracketsArrayKeyEncoding()
 
-   /// Global setting for bool encoding. Defaults to ``LiteralBoolEncoding``.
+   /// The default Boolean format for new encoders.
+   ///
+   /// The initial setting is ``LiteralBoolEncoding``. Set this value at startup before
+   /// creating encoders concurrently.
    nonisolated(unsafe)
    public static var boolEncoding: any BoolEncoding = LiteralBoolEncoding()
 
-   /// A character set of allowed (non-escaped) characters.
+   /// The characters the encoder leaves unescaped in query names and values.
    public static let allowedCharacterSet: CharacterSet = {
       let delimiters = ":#[]@"
       let subDelimiters = "!$&'()*+,;="
@@ -53,12 +62,12 @@ public final class URLEncoder: Sendable {
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `URLEncoder` with given parameters.
+   /// Creates an encoder with the specified array and Boolean formats.
    ///
    /// - Parameters:
-   ///   - arrayKeyEncoding: Encoding to apply to array keys. Defaults to
+   ///   - arrayKeyEncoding: How to format the key for each array element. Defaults to
    ///                       `URLEncoder.arrayKeyEncoding`.
-   ///   - boolEncoding: Encoding to apply to boolean values. Defaults to `URLEncoder.boolEncoding`.
+   ///   - boolEncoding: How to represent Boolean values. Defaults to `URLEncoder.boolEncoding`.
    public init(
       arrayKeyEncoding: any ArrayKeyEncoding = URLEncoder.arrayKeyEncoding,
       boolEncoding: any BoolEncoding = URLEncoder.boolEncoding
@@ -69,12 +78,15 @@ public final class URLEncoder: Sendable {
 
    // MARK: - Encoding
 
-   /// Encodes a value for use as a single URL path segment.
+   /// Encodes a value as one URL path segment.
+   ///
+   /// For example, `"a/b"` becomes `"a%2Fb"`. The encoder also escapes `.` and `..` when either
+   /// one makes up the whole segment.
    ///
    /// - Parameters:
-   ///   - value: The original value of the segment, without percent encoding.
-   /// - Returns: A percent-encoded segment that preserves path separators as data.
-   /// - Throws:  `URLEncoderError` if the segment is empty or encoding fails.
+   ///   - value: The original value before percent encoding.
+   /// - Returns: A single percent-encoded path segment.
+   /// - Throws:  ``URLEncoderError`` if the value is empty or encoding fails.
    public static func encodePathSegment(_ value: String) throws -> String {
       var allowed = CharacterSet.urlPathAllowed
       allowed.remove(charactersIn: "/%?#:")
@@ -91,12 +103,16 @@ public final class URLEncoder: Sendable {
       return segment
    }
 
-   /// Encodes a dictionary of type `[String: any Sendable]` as a URL-encoded string.
+   /// Encodes a dictionary as a query string without a leading question mark.
+   ///
+   /// The encoder sorts top-level keys, repeats the key for each array element, and uses
+   /// brackets for nested dictionary keys. For example, `["user": ["id": 7]]` produces
+   /// `user%5Bid%5D=7`.
    ///
    /// - Parameters:
-   ///   - dict: A dictionary that will be encoded.
-   /// - Returns: A URL-encoded string.
-   /// - Throws:  `URLEncoderError` if encoding failed.
+   ///   - dict: The unescaped parameter names and values.
+   /// - Returns: Percent-encoded name and value pairs joined by `&`.
+   /// - Throws:  ``URLEncoderError`` if a name or value can't be percent-encoded.
    public func encode(_ dict: [String: any Sendable]) throws -> String {
       let keys = dict.keys.sorted()
       var encoded: [String] = []

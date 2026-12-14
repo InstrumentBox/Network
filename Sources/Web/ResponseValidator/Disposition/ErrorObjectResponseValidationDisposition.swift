@@ -22,15 +22,21 @@
 //  THE SOFTWARE.
 //
 
-/// Response validation disposition that uses `errorObjectResponseConverter` provided by a request object.
+/// Uses the request's error converter to produce an API error and throws it.
 public struct ErrorObjectResponseValidationDisposition: ResponseValidationDisposition {
    // MARK: - Init
 
-   /// Creates and returns a new instance of `ErrorObjectResponseValidationDisposition`.
+   /// Creates a disposition for an API error response.
    public init() { }
 
    // MARK: - ResponseValidationDisposition
 
+   /// Converts the response into an API error and throws it.
+   ///
+   /// - Parameters:
+   ///   - response: The HTTP response to convert.
+   ///   - request: The request that supplies the error converter.
+   /// - Throws: The decoded API error or the error that prevented decoding.
    public func processResponse<SuccessObject: Sendable>(
       _ response: Response,
       for request: some Request<SuccessObject>

@@ -24,11 +24,16 @@
 
 import Foundation
 
-/// A protocol you need to conform your object to be used as a body part in multipart request you
-/// create.
+/// A single part of a multipart message.
+///
+/// Use ``FormData`` for a standard form field. See <doc:Multipart> for a custom part.
 public protocol BodyPart: Sendable {
-   /// This method is a place where you need to convert your object to a body part.
+   /// Encodes the part's headers and content.
    ///
-   /// - Returns: Binary representation of a body part.
+   /// End each header with `\r\n` and insert a blank line before the content.
+   /// ``MultipartBodyConverter`` adds the surrounding boundaries and the trailing line break.
+   ///
+   /// - Returns: The bytes of the part, excluding the boundaries.
+   /// - Throws:  An error if the part can't encode its content.
    func toBodyPartData() throws -> Data
 }

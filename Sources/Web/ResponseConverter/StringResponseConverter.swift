@@ -24,28 +24,37 @@
 
 import Foundation
 
-/// An error that is thrown when `StringResponseConverter` failed.
+/// An error that can occur when decoding a response as text.
 public enum StringResponseConverterError: Error {
-   /// Thrown if response body can't be converted to a string.
+   /// The body couldn't be decoded using the selected character encoding.
    case cannotConvertToString
 }
 
-/// A response converter that takes response body and converts it to a string.
+/// Decodes the response body as plain text.
+///
+/// The converter ignores the charset in the response headers and uses the encoding
+/// you specify.
 public struct StringResponseConverter: ResponseConverter {
    private let encoding: String.Encoding
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `StringResponseConverter` with a given parameter.
+   /// Creates a plain text response converter.
    ///
    /// - Parameters:
-   ///   -  encoding: The encoding used by data. For possible values, see `String.Encoding`.
+   ///   - encoding: The character encoding of the response body. Defaults to UTF-8.
    public init(encoding: String.Encoding = .utf8) {
       self.encoding = encoding
    }
 
    // MARK: - ResponseConverter
 
+   /// Decodes the bytes using the selected character encoding.
+   ///
+   /// - Parameters:
+   ///   - response: The HTTP response containing the text.
+   /// - Returns: The decoded text.
+   /// - Throws:  `StringResponseConverterError.cannotConvertToString` if decoding fails.
    public func convert(_ response: Response) throws -> String {
       guard let string = String(data: response.body, encoding: encoding) else {
          throw StringResponseConverterError.cannotConvertToString

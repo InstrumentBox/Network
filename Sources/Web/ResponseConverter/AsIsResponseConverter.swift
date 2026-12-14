@@ -22,14 +22,19 @@
 //  THE SOFTWARE.
 //
 
-/// A response converter that just returns received response.
+/// Preserves the complete HTTP response, including its status code, headers and body.
 public struct AsIsResponseConverter: ResponseConverter {
    // MARK: - Init
 
-   /// Creates and returns an instance of `AsIsResponseConverter`.
+   /// Creates a converter that returns the original response.
    public init() { }
 
    // MARK: - ResponseConverter
 
+   /// Passes the response through unchanged.
+   ///
+   /// - Parameters:
+   ///   - response: The HTTP response to pass through.
+   /// - Returns: The original response.
    public func convert(_ response: Response) throws -> Response { response }
 }

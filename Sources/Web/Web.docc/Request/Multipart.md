@@ -1,45 +1,80 @@
-# Multipart
+# Upload Files with a Multipart Request
 
-Read how to deal with multipart requests.
+Send a file and a text field in one request, with a separate content type for each part.
 
-## Make a Request with Multipart Body
+## Build a Multipart Form
 
-The *Web* library allows you to make requests with multipart bodies using `MultipartBodyConverter`. 
-This converter takes array of `BodyPart` as parameters. Let's say you want to upload image using 
-multipart request. 
+Use one ``FormData`` value per field. Each field has a name, a value and a converter that
+encodes the value. For a file upload, pass the filename the server should see.
+
+The example below sends a caption and a JPEG file. The image is already encoded, so
+``DataBodyConverter`` passes the bytes through unchanged.
 
 ```swift
-struct UploadImageRequest: MyAppRequest {
-   typealias Object = UploadImageResponse
+import Foundation
+import Web
 
-   let image: UIImage
+func uploadPhoto(_ jpeg: Data, caption: String, to url: URL) throws -> URLRequest {
+   let parts: [any BodyPart] = [
+      try FormData(
+         name: "caption",
+         body: caption,
+         converter: StringBodyConverter()
+      ),
+      try FormData(
+         name: "photo",
+         fileName: "photo.jpg",
+         body: jpeg,
+         converter: DataBodyConverter(contentType: "image/jpeg")
+      )
+   ]
 
-   func toURLRequest(with baseURL: URL?) throws -> URLRequest {
-      let formDatas = try [
-         FormData(name: "my_image", body: image, converter: JPEGImageBodyConverter())
-      ]
-      ...
-      return try URLRequest(..., body: formDatas, converter: MultipartBodyConverter())
-   }
+   return try URLRequest(
+      url: url,
+      method: .post,
+      body: parts,
+      converter: MultipartBodyConverter()
+   )
 }
 ```
 
-You can choose one of the following content types `MultipartBodyConverter` returns:
+``MultipartBodyConverter`` generates a boundary, uses it to separate the parts and includes
+it in the request's `Content-Type` header. The default media type is `multipart/form-data`.
+The converter builds the entire body in memory.
 
-- `multipart/alternative`
-- `multipart/form-data`
-- `multipart/mixed`
-- `multipart/related`
+If you use a request macro, declare the body as `[any BodyPart]` and annotate it with
+`@Body(MultipartBodyConverter())`.
 
-## Create Your Own Form Data
+## Customize a Part
 
-The *Web* library provides you with the `FormData` protocol so it allows you to implement your own 
-form data. In this case you are responsible to add boundary, headers, and all needed line breaks.  
+For extra headers on a form field, pass a dictionary to the `headers` parameter of
+``FormData``. The field already includes `Content-Disposition` and `Content-Type`.
+
+For other multipart formats, such as `multipart/mixed`, you can implement ``BodyPart``
+yourself. Return the part's headers, a blank line and the content. Use a carriage return
+and line feed (`\r\n`) to end each header line. The converter adds the boundaries and the
+line break after the part.
 
 ```swift
-struct MyFormData: BodyPart {
+struct PlainTextPart: BodyPart {
+   let text: String
+
    func toBodyPartData() throws -> Data {
-      // Make form data here
+      let headers = "Content-Type: text/plain; charset=utf-8\r\n\r\n"
+      return Data((headers + text).utf8)
    }
 }
+
+func makeMessage(_ lines: [String], at url: URL) throws -> URLRequest {
+   let parts: [any BodyPart] = lines.map { PlainTextPart(text: $0) }
+   return try URLRequest(
+      url: url,
+      method: .post,
+      body: parts,
+      converter: MultipartBodyConverter(contentTypeKind: .mixed)
+   )
+}
 ```
+
+The converter also supports `multipart/alternative` and `multipart/related` through
+``MultipartBodyConverter/ContentTypeKind``.

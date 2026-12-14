@@ -1,35 +1,96 @@
-# Convert Response
+# Decode a Response
 
-Read how to convert a response to Swift objects.
+Turn an HTTP response into the value your caller expects or an error it can handle.
 
-## Overview
+## Choose a Converter
 
-The response converter is an object to which a web client delegates responsibility to convert
-binary response body from server to a Swift object.
+Each ``Request`` provides two converters. The client returns the value from
+`successObjectResponseConverter` or throws the error from `errorObjectResponseConverter`.
+If conversion fails, the caller receives the conversion error.
 
-Each request returns two response converters: one for successful response and one for failed. The 
-*Web* library has several built-in response converters such as
+See <doc:ValidateResponse> to learn how the client selects a converter.
 
-- `JSONDecoderResponseConverter`
-- `JSONSerializationResponseConverter`
-- `DataResponseConverter`
-- `PropertyListDecoderResponseConverter`
-- `StringResponseConverter`
-- `EmptyResponseConverter`
+| Result                                       | Converter                                |
+|----------------------------------------------|------------------------------------------|
+| The full response, including its headers     | ``AsIsResponseConverter``                |
+| The body as `Data`                           | ``DataResponseConverter``                |
+| Plain text, decoded as UTF-8 by default      | ``StringResponseConverter``              |
+| A `Decodable` value from JSON                | ``JSONDecoderResponseConverter``         |
+| A JSON value parsed with `JSONSerialization` | ``JSONSerializationResponseConverter``   |
+| A `Decodable` value from a property list     | ``PropertyListDecoderResponseConverter`` |
+| `Void`, ignoring the body                    | ``EmptyResponseConverter``               |
 
-On platforms where `UIKit` is available you can also use `ImageResponseConverter`.
+On platforms with UIKit, `ImageResponseConverter` can also decode a `UIImage`.
 
-## Create Your Own
+For a plain text response such as `ready`, use ``StringResponseConverter``. If the server
+returns the JSON string `"ready"`, use `JSONDecoderResponseConverter<String>` to remove the
+quotes and interpret JSON escapes.
 
-If you use custom response formats or custom JSON decoding libraries, you can declare your own 
-converter
+## Configure the JSON Decoder
+
+The HTTP method macros choose converters from the request's success and error types. You can
+override either converter by declaring the corresponding property in the request itself.
+
+For example, a server might send an article's publication date as an ISO 8601 string. Configure
+the success decoder to read that date and keep the default JSON decoder for API errors.
 
 ```swift
-struct MyOwnResponseConverter<ConvertedResponse>: ResponseConverter {
-   func convert(_ response: Response) throws -> ConvertedResponse {
-      // Convert response to Swift object here
+import Foundation
+import Web
+
+struct Article: Decodable, Sendable {
+   let title: String
+   let publishedAt: Date
+}
+
+struct APIError: Error, Decodable {
+   let message: String
+}
+
+@GET<Article, APIError>("articles/:id")
+struct GetArticle {
+   @Path let id: Int
+
+   var successObjectResponseConverter: any ResponseConverter<Article> {
+      let decoder = JSONDecoder()
+      decoder.dateDecodingStrategy = .iso8601
+      return JSONDecoderResponseConverter(decoder: decoder)
    }
 }
 ```
 
-The data to be converted can be accessed via `response.body`.
+## Read a Value from a Header
+
+A ``ResponseConverter`` receives the entire ``Response``. For example, an upload endpoint
+might return a resource URL in the `Location` header and leave the body empty.
+
+```swift
+enum UploadError: Error {
+   case missingLocation
+}
+
+struct LocationConverter: ResponseConverter {
+   func convert(_ response: Response) throws -> URL {
+      guard
+         let location = response.headers.first(where: {
+            $0.key.caseInsensitiveCompare("Location") == .orderedSame
+         })?.value,
+         !location.isEmpty,
+         let url = URL(string: location, relativeTo: response.request.url)
+      else {
+         throw UploadError.missingLocation
+      }
+      return url.absoluteURL
+   }
+}
+
+@POST<URL, APIError>("files")
+struct UploadFile {
+   @Body(DataBodyConverter(contentType: "application/octet-stream"))
+   let file: Data
+
+   var successObjectResponseConverter: any ResponseConverter<URL> {
+      LocationConverter()
+   }
+}
+```

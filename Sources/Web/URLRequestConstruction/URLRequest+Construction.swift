@@ -25,12 +25,12 @@
 import Foundation
 
 extension URLRequest {
-   /// Creates and returns URL request that consists of URL, method, and headers.
+   /// Creates an HTTP request without a body.
    ///
    /// - Parameters:
-   ///   - url: A URL that will be used to send request to.
-   ///   - method: An HTTP method to use for request
-   ///   - headers: HTTP headers to add to a request.
+   ///   - url: The destination URL.
+   ///   - method: The HTTP method to use.
+   ///   - headers: The header fields to add to the request.
    public init(url: URL, method: Method, headers: [String: String]? = nil) {
       self.init(url: url)
 
@@ -42,16 +42,18 @@ extension URLRequest {
       }
    }
 
-   /// Creates and returns URL request that consists of URL, method, and headers. In addition, adds
-   /// body and *Content-Type* header to a request using passed `BodyConverter`.
+   /// Creates an HTTP request with an encoded body.
+   ///
+   /// The initializer adds the converter's `Content-Type` to any headers you supply. Omit
+   /// that field from `headers` to avoid sending multiple values.
    ///
    /// - Parameters:
-   ///   - url: A URL that will be used to send request to.
-   ///   - method: An HTTP method to use for request
-   ///   - headers: HTTP headers to add to a request.
-   ///   - body: An object that will be converted to `Data` and set a body of a request.
-   ///   - converter: A `BodyConverter` that is used to convert body and from which content type
-   ///                value will be taken to set *Content-Type* header.
+   ///   - url: The destination URL.
+   ///   - method: The HTTP method to use.
+   ///   - headers: The header fields to add to the request.
+   ///   - body: The value to encode.
+   ///   - converter: The converter that encodes the body and supplies its media type.
+   /// - Throws: Any error the converter throws while encoding the body.
    public init<Body: Sendable>(
       url: URL,
       method: Method,

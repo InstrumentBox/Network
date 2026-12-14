@@ -24,28 +24,34 @@
 
 import Foundation
 
-/// A body converter that takes `Encodable` object and uses `JSONEncoder` to convert an object to a
-/// body data. The MIME type of a result is *application/json*.
+/// Encodes an `Encodable` value as JSON using `JSONEncoder`.
 public struct JSONEncoderBodyConverter<Body: Encodable & Sendable>: BodyConverter {
    private let encoder: JSONEncoder
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `JSONEncoderBodyConverter` with a given encoder.
+   /// Creates a JSON body converter.
    ///
    /// - Parameters:
-   ///   -  encoder: `JSONEncoder` that is used to convert body object to body data. Defaults to
-   ///               `JSONEncoder()`.
+   ///   - encoder: The encoder to use. Pass a configured encoder to customize how it
+   ///              writes dates, keys and other values. Defaults to `JSONEncoder()`.
    public init(encoder: JSONEncoder = JSONEncoder()) {
       self.encoder = encoder
    }
 
    // MARK: - BodyConverter
 
+   /// The media type `application/json`.
    public var contentType: String {
       "application/json"
    }
 
+   /// Encodes the body as JSON.
+   ///
+   /// - Parameters:
+   ///   - body: The value to encode.
+   /// - Returns: The JSON representation of the value.
+   /// - Throws:  The encoder's error if encoding fails.
    public func convert(_ body: Body) throws -> Data {
       try encoder.encode(body)
    }

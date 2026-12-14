@@ -23,15 +23,20 @@
 //
 
 extension URLEncoder {
-   /// Encoding that encodes array key by leaving it as is.
+   /// Repeats the original key for each array element, as in `tag=swift&tag=ios`.
    public struct NoBracketsArrayKeyEncoding: ArrayKeyEncoding {
       // MARK: - Init
 
-      /// Creates and returns new instance of `NoBracketsURLEncoderArrayKeyEncoding`.
+      /// Creates a strategy that preserves array keys.
       public init() { }
 
       // MARK: - URLEncoderArrayKeyEncoding
 
+      /// Formats the key for one array element.
+      ///
+      /// - Parameters:
+      ///   - key: The array's parameter name.
+      /// - Returns: The original key.
       public func encode(_ key: String) -> String {
          return key
       }

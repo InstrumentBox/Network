@@ -26,20 +26,20 @@ import Foundation
 import Logging
 import Web
 
-/// An implementation of a `WebClient` based on `URLSession`.
+/// A web client that sends HTTP requests with `URLSession`.
 ///
-/// ``URLSessionWebClient`` also provides `Request`s authorization, server trust evaluation, and
-/// 2FA challenges handling.
+/// Use ``Configuration`` to set a base URL, supply credentials, customize server trust
+/// evaluation, or handle two-factor authentication.
 public final class URLSessionWebClient: WebClient {
    private let configuration: Configuration
    private let session: URLSession
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `URLSessionWebClient` with a given configuration.
+   /// Creates a client and its URL session.
    ///
    /// - Parameters:
-   ///   - configuration: Configuration that will be used to create a web client.
+   ///   - configuration: The session settings and handlers to use for this client.
    public init(configuration: Configuration) {
       self.configuration = configuration
       let delegate = WebCoreURLSessionDelegate(configuration: configuration)
@@ -56,6 +56,13 @@ public final class URLSessionWebClient: WebClient {
 
    // MARK: - WebClient
 
+   /// Sends a request and processes the response with the request's validator and converters.
+   ///
+   /// - Parameters:
+   ///   - request: The request to send.
+   /// - Returns: The value produced by the request's success converter.
+   /// - Throws:  An API error or an error from request construction, authorization, transport,
+   ///            two-factor authentication, validation, or conversion.
    @URLSessionWebClientActor
    public func execute<SuccessObject: Sendable>(
       _ request: some Request<SuccessObject>

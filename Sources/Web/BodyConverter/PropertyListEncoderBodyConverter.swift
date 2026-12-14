@@ -24,25 +24,25 @@
 
 import Foundation
 
-/// A body converter that takes `Encodable` object and uses `PropertyListEncoder` to convert an
-/// object to a body data. The MIME type of a result depends on encoder's `outputFormat` property
-/// and can be either *application/xml* or *application/x-plist*.
+/// Encodes an `Encodable` value as a property list.
 public struct PropertyListEncoderBodyConverter<Body: Encodable & Sendable>: BodyConverter {
    private let encoder: PropertyListEncoder
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `PropertyListEncoderBodyConverter` with a given encoder.
+   /// Creates a property list converter.
    ///
    /// - Parameters:
-   ///   -  encoder: `PropertyListEncoder` that is used to convert body object to body data.
-   ///               Defaults to `PropertyListEncoder()`.
+   ///   - encoder: The encoder whose output format determines the media type.
+   ///              Defaults to `PropertyListEncoder()`.
    public init(encoder: PropertyListEncoder = PropertyListEncoder()) {
       self.encoder = encoder
    }
 
    // MARK: - BodyConverter
 
+   /// The media type `application/xml` for XML output or `application/x-plist` for other
+   /// output formats.
    public var contentType: String {
       switch encoder.outputFormat {
          case .xml:
@@ -52,6 +52,12 @@ public struct PropertyListEncoderBodyConverter<Body: Encodable & Sendable>: Body
       }
    }
 
+   /// Encodes the body as a property list.
+   ///
+   /// - Parameters:
+   ///   - body: The value to encode.
+   /// - Returns: A property list in the encoder's output format.
+   /// - Throws:  The encoder's error if encoding fails.
    public func convert(_ body: Body) throws -> Data {
       try encoder.encode(body)
    }

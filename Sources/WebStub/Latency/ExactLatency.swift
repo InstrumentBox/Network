@@ -25,21 +25,26 @@
 import Foundation
 import Web
 
-/// Latency that uses constant value for every request.
+/// A fixed delay for every response loaded from a file.
 public final class ExactLatency: Latency {
    private let value: TimeInterval
 
    // MARK: - Init
    
-   /// Returns a newly created instance of `ExactLatency` with given value.
+   /// Creates a fixed delay.
    ///
    /// - Parameters:
-   ///   - value: Value of latency in seconds.
+   ///   - value: The delay in seconds. Use a finite, nonnegative value.
    public init(value: TimeInterval) {
       self.value = value
    }
 
    // MARK: - Latency
 
+   /// Returns the same delay for every request.
+   ///
+   /// - Parameters:
+   ///   - request: The request being executed.
+   /// - Returns: The configured delay in seconds.
    public func value(for request: some Request) -> TimeInterval { value }
 }

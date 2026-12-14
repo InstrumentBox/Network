@@ -24,24 +24,29 @@
 
 import Foundation
 
-/// A response converter that uses `JSONDecoder` to convert response body to some `Decodable`
-/// object.
+/// Decodes a JSON response body into a `Decodable` value.
 public struct JSONDecoderResponseConverter<ConvertedResponse: Decodable & Sendable>: ResponseConverter {
    private let decoder: JSONDecoder
 
    // MARK: - Init
 
-   /// Creates and returns an instance of `JSONDecoderResponseConverter` with a given decoder.
+   /// Creates a JSON response converter.
    ///
    /// - Parameters:
-   ///   -  decoder: `JSONDecoder` that is used to convert response body to some object. Defaults
-   ///               to `JSONDecoder()`.
+   ///   - decoder: The decoder to use. Pass a configured decoder to customize how it
+   ///              reads dates, keys and other values. Defaults to `JSONDecoder()`.
    public init(decoder: JSONDecoder = JSONDecoder()) {
       self.decoder = decoder
    }
 
    // MARK: - ResponseConverter
 
+   /// Decodes the JSON in the response body.
+   ///
+   /// - Parameters:
+   ///   - response: The HTTP response containing the JSON data.
+   /// - Returns: The decoded value.
+   /// - Throws:  The decoder's error if decoding fails.
    public func convert(_ response: Response) throws -> ConvertedResponse {
       try decoder.decode(ConvertedResponse.self, from: response.body)
    }

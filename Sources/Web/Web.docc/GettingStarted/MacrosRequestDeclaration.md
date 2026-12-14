@@ -1,12 +1,12 @@
 # Declare Requests Using Macros
 
-Use an HTTP method macro to generate a request, its URL and its response converters.
+Declare an endpoint with an HTTP method macro and use properties to supply its parameters.
 
 ## Describe a Request
 
-Apply `@GET` to a struct or class to generate its conformance to ``Request``. The first type
-argument is the result of a successful request. The second is the error to decode and throw
-when the response validator selects the error converter.
+Apply `@GET` to a struct or class to generate its ``Request`` conformance. In this example,
+the client decodes a successful response as an array of articles. If the validator selects
+the error converter, the client decodes and throws an `APIError`.
 
 ```swift
 import Foundation
@@ -25,15 +25,15 @@ struct ArticlesRequest { }
 ```
 
 The request and its success type must conform to `Sendable`. The error type must conform to
-`Error`. Use a struct or a final class with immutable, sendable stored properties.
+`Error`. A struct or a final class with immutable, sendable stored properties works well.
 
-Other supported methods are `@CONNECT`, `@DELETE`, `@HEAD`, `@OPTIONS`, `@PATCH`, `@POST`, `@PUT`
-and `@TRACE`. For a custom HTTP method, implement ``Request`` yourself.
+Choose one method per request. The other methods are `@CONNECT`, `@DELETE`, `@HEAD`, `@OPTIONS`,
+`@PATCH`, `@POST`, `@PUT`, and `@TRACE`. For a custom HTTP method, implement ``Request`` yourself.
 
 ## Choose Response Converters
 
-The macro selects a converter for each response type. The default JSON converter requires
-`Decodable`, so most API errors conform to both `Error` and `Decodable`.
+The macro chooses a converter from the type name in the declaration. The default JSON
+converter requires `Decodable`, so most API errors conform to both `Error` and `Decodable`.
 
 Response type                                              | Generated converter
 -----------------------------------------------------------|-------------------------------
@@ -45,8 +45,8 @@ Response type                                              | Generated converter
 Other `Decodable` types, including arrays and dictionaries | `JSONDecoderResponseConverter`
 
 To override either converter, declare `successObjectResponseConverter` or
-`errorObjectResponseConverter` directly in the request type. The macro only sees properties
-inside the type declaration.
+`errorObjectResponseConverter` inside the request type. The macro can't see properties in
+extensions. Here the server sends the featured article as a property list and errors as JSON.
 
 ```swift
 @GET<Article, APIError>("featured")
@@ -81,9 +81,8 @@ produces `authors/7/articles/a%2Fb`. If the value is empty, `toURLRequest(with:)
 
 ## Define Query Items
 
-Put constant query items in the path. Use `@Query` for other values. An initialized or computed
-`@Query` property generates a compiler remark suggesting the path for constants. The property
-still contributes its value.
+Put constant query items in the path and use `@Query` for values that vary with each call.
+Here, every request sorts by title. The caller chooses the page and an optional search term.
 
 ```swift
 @GET<[Article], APIError>("articles?sort=title")
@@ -96,9 +95,12 @@ struct SearchRequest {
 }
 ```
 
-Declare each parameter as a separate instance property. Both `@Query` and `@Header` use the
-property name by default and omit `nil` values. Query names must be unique across the path
-and the properties. For example, adding `@Query("sort")` above would duplicate `sort`.
+For example, `SearchRequest(page: 2, searchText: nil)` produces `articles?sort=title&page=2`.
+Both `@Query` and `@Header` use the property name by default and omit `nil` values. Declare
+each parameter as a separate instance property.
+
+If a query property has an initializer or a getter, the macro still includes its value.
+The compiler suggests moving constant values into the path.
 
 ## Define Headers
 
@@ -115,9 +117,8 @@ struct LocalizedArticlesRequest {
 ```
 
 Header names are case-insensitive. Adding `@Header("accept")` here would duplicate `Accept`.
-The compiler diagnoses duplicate header and query names it can determine from literals and
-property names. When a name depends on an expression, `toURLRequest(with:)` checks it at
-runtime and throws ``RequestParameterError`` for a duplicate.
+If you use the default authorization check in `WebCore`, add `@SkippedAuthorization` to the
+request type to skip the authorizer for a public endpoint.
 
 ## Send a Request with a Body
 
@@ -143,3 +144,17 @@ struct UploadFileRequest {
    let file: Foundation::Data
 }
 ```
+
+## Resolve Parameter Errors
+
+Each query name must be unique across the path and the `@Query` properties. Likewise, each
+header name must be unique across `@Headers` and the `@Header` properties.
+
+The compiler can check string literals and property names. For example, adding a second
+`@Body` produces a diagnostic with a Fix-it to remove the extra attribute. If a path contains
+`:id` and the request has an unmarked `let id: Int`, Xcode can insert `@Path` for you.
+
+When a name comes from an expression such as `@Query(Keys.page)`, the macro can't determine
+its value at compile time. The generated `toURLRequest(with:)` checks for duplicates before
+sending the request. It throws ``RequestParameterError/duplicateQueryItem(_:)`` for a repeated
+query name or ``RequestParameterError/duplicateHeader(_:)`` for a repeated header name.

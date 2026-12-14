@@ -22,19 +22,19 @@
 //  THE SOFTWARE.
 //
 
-/// A protocol that describes a web client that sends requests and processes responses to requests
-/// by validating them and returns either resulting objects or API errors.
+/// A client that executes requests and returns their typed results.
 ///
-/// - Note: A web client is *NOT* intended to work with a background URL session.
+/// Pass a client to the code that uses it so you can switch between a live service and test
+/// fixtures. The package provides `URLSessionWebClient` in `WebCore` and `StubbedWebClient`
+/// in `WebStub`. Neither client supports background URL sessions.
 public protocol WebClient: Sendable {
-   /// Executes `Request` asynchronously.
+   /// Executes a request and processes the response.
    ///
    /// - Parameters:
-   ///   - request: `Request` that needs to sent to a server and response to which should be
-   ///              processed.
-   /// - Returns: An object received from a server.
-   /// - Throws: An error that occurred during request. It may be API error in case of 4xx or 5xx,
-   ///           `URLError`, response converter error, or any other error.
+   ///   - request: The request to execute.
+   /// - Returns: The value produced by the request's success converter.
+   /// - Throws:  The API error from the error converter, or an error encountered while building
+   ///            the request, obtaining the response, validating it, or converting it.
    func execute<SuccessObject: Sendable>(
       _ request: some Request<SuccessObject>
    ) async throws -> SuccessObject
