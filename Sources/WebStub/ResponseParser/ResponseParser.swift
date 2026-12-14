@@ -23,35 +23,56 @@
 //
 
 import Foundation
-import Web
 
-class ResponseParser {
-   lazy var state: any ResponseParserState = ReceivingStatusCodeResponseParserState(
-      parser: self,
-      builder: builder
-   )
-
-   private let builder: ResponseBuilder
-   private let reader: LineByLineReader
-
-   // MARK: - Init
-
-   init?(request: URLRequest, responseURL: URL) {
-      guard let reader = LineByLineReader(fileURL: responseURL) else {
-         return nil
+enum ResponseParser {
+   static func parse(_ data: Data, source: URL) throws -> StubResponse {
+      var remaining = data
+      guard let firstLine = readLine(from: &remaining) else {
+         throw ResponseFileError(url: source, line: 1, reason: .statusCodeMissed)
+      }
+      guard
+         let status = String(data: firstLine, encoding: .utf8),
+         let statusCode = Int(status)
+      else {
+         throw ResponseFileError(url: source, line: 1, reason: .incorrectStatusCodeData)
       }
 
-      self.reader = reader
-      builder = ResponseBuilder(request: request)
+      // Match field names case-insensitively and keep the last spelling and value.
+      var headers: [String: (String, String)] = [:]
+      var line = 1
+      while let bytes = readLine(from: &remaining), !bytes.isEmpty {
+         line += 1
+         guard let header = String(data: bytes, encoding: .utf8) else {
+            throw ResponseFileError(url: source, line: line, reason: .incorrectHeaderData)
+         }
+
+         let parts = header.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+         guard parts.count == 2, !parts[0].isEmpty else {
+            throw ResponseFileError(url: source, line: line, reason: .incorrectHeader(header))
+         }
+
+         headers[parts[0].lowercased()] = (parts[0], parts[1])
+      }
+
+      return StubResponse(
+         statusCode: statusCode,
+         headers: Dictionary(uniqueKeysWithValues: headers.values),
+         body: Data(remaining)
+      )
    }
 
-   // MARK: - Parsing
-
-   func parse() throws -> Response {
-      while let responseChunk = reader.readLine() {
-         try state.process(responseChunk)
+   // Only the status and headers use line endings. The body can contain arbitrary bytes.
+   private static func readLine(from data: inout Data) -> Data? {
+      guard !data.isEmpty else { return nil }
+      guard let end = data.firstIndex(of: 0x0A) else {
+         let line = data
+         data = Data()
+         return line
       }
 
-      return try builder.response
+      let line = data[..<end]
+      data = data[data.index(after: end)...]
+      return line.last == 0x0D ? line.dropLast() : line
    }
 }

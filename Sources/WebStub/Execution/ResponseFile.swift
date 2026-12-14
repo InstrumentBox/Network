@@ -1,7 +1,7 @@
 //
-//  ReceivingBodyResponseParserState.swift
+//  ResponseFile.swift
 //
-//  Copyright © 2024 Aleksei Zaikin.
+//  Copyright © 2026 Aleksei Zaikin.
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -24,10 +24,41 @@
 
 import Foundation
 
-class ReceivingBodyResponseParserState: ResponseParserStateBase, ResponseParserState {
-   func process(_ responseChunk: Data) throws {
-      let lineFeedData = Data([0x0A])
-      builder.appendBodyDataChunk(responseChunk)
-      builder.appendBodyDataChunk(lineFeedData)
+/// An error reading a registered response file.
+public enum FilenameRequestExecutionError: WebStubError, Equatable {
+   /// The client couldn't read the local file at the given URL.
+   case cannotCreateResponseParser(URL)
+
+   /// The path of the file that couldn't be read.
+   public var errorDescription: String? {
+      switch self {
+         case .cannotCreateResponseParser(let url):
+            "Unable to read the stub response at \(url.absoluteString)."
+      }
+   }
+}
+
+actor ResponseFile {
+   private let url: URL
+   private var cached: StubResponse?
+
+   // MARK: - Init
+
+   init(url: URL) {
+      self.url = url
+   }
+
+   // MARK: - Loading
+
+   func load() throws -> StubResponse {
+      if let cached { return cached }
+
+      guard url.isFileURL, let data = try? Data(contentsOf: url) else {
+         throw FilenameRequestExecutionError.cannotCreateResponseParser(url)
+      }
+
+      let response = try ResponseParser.parse(data, source: url)
+      cached = response
+      return response
    }
 }

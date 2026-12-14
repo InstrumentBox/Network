@@ -80,7 +80,6 @@ let package = Package(
          name: "WebStubTests",
          dependencies: ["Web", "WebCore", "WebStub", "NetworkTestUtils"],
          resources: [
-            .process("Reader/Resources/Data.txt"),
             .process("ResponseParser/Resources/Full.response"),
             .process("ResponseParser/Resources/EmptyBody.response"),
             .process("ResponseParser/Resources/NoHeaders.response"),

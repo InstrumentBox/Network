@@ -25,10 +25,10 @@
 import Foundation
 import Web
 
-/// A policy that determines how long to wait before validating a response from a file.
+/// A policy that determines how long to wait before running a local stub.
 ///
-/// The client applies the delay on each use, including when it reuses a cached response.
-/// Requests forwarded to another client skip this delay.
+/// The client applies the delay on each use, including for simulated errors and cached files.
+/// Requests forwarded to another client skip this delay. See <doc:CustomizeLatency>.
 public protocol Latency: Sendable {
    /// Chooses a delay for a request.
    ///

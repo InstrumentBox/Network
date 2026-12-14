@@ -25,31 +25,35 @@
 import Web
 
 extension StubbedWebClient {
-   /// Settings for forwarding requests and simulating network latency.
+   /// Settings for matching requests, forwarding them, and simulating latency.
    ///
-   /// Configure this object before passing it to ``StubbedWebClient``. The client stores a
-   /// reference to it, so avoid changing the settings while the client is in use.
-   public class Configuration: @unchecked Sendable {
-      /// The client that handles explicit fallback entries and optional automatic fallback.
-      ///
-      /// Defaults to `nil`. Setting a client alone leaves automatic fallback disabled.
+   /// The client takes a copy of these settings when you create it.
+   public struct Configuration: Sendable {
+      /// The client to use for explicit or automatic forwarding. Defaults to `nil`.
       public var fallbackWebClient: (any WebClient)?
 
-      /// The delay to apply before validating a response from a file.
-      ///
-      /// Each file entry captures this policy at registration. The default is `nil`, which
-      /// adds no delay.
+      /// The delay for local responses and simulated errors. Defaults to no delay.
       public var latency: (any Latency)?
 
-      /// Whether to forward a request when its chain is missing or empty.
+      /// The function that waits for a simulated delay, in nanoseconds.
       ///
-      /// Defaults to `false`. If ``fallbackWebClient`` is `nil`, the client throws
-      /// ``StubbedWebClientError`` for these requests even when this setting is `true`.
+      /// The default calls `Task.sleep(nanoseconds:)`. Supply a function that records or
+      /// controls the delay to test timing without waiting for real time to pass.
+      public var sleep: @Sendable (UInt64) async throws -> Void = { nanoseconds in
+         try await Task.sleep(nanoseconds: nanoseconds)
+      }
+
+      /// Whether to forward requests that have no matching chain or have an empty chain.
+      ///
+      /// Defaults to `false`. Forwarding requires a configured ``fallbackWebClient``.
       public var fallbackRequestsIfNoResponsesRegistered = false
+
+      /// The behavior of new chains after all their entries have been used.
+      public var exhaustionPolicy: ExhaustionPolicy = .repeatLast
 
       // MARK: - Init
 
-      /// Creates a configuration with no fallback client or simulated delay.
+      /// Creates settings with no forwarding or latency. Chains repeat their last entry.
       public init() { }
    }
 }

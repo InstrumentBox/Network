@@ -7,8 +7,8 @@ and decode results.
 
 A ``Request`` describes one operation, including the value you expect and the error the
 server can return. A ``WebClient`` executes it. Use `URLSessionWebClient` from `WebCore` to
-send requests to your server or `StubbedWebClient` from `WebStub` to run the same requests
-against local response files.
+send requests to your server or `StubbedWebClient` from `WebStub` to test the same requests
+with simulated responses and errors.
 
 Start with <doc:FirstRequest> to fetch and decode an article. For endpoints that need a
 custom HTTP method or URL, you can build the `URLRequest` yourself.

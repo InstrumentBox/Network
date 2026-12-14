@@ -4,13 +4,13 @@
 [![MIT license][license-badge]](LICENSE)
 
 Network is a Swift package for making HTTP requests with `async` and `await`. Define a request
-once and use the same type to call your API or load a response from a test fixture.
+once and use the same type to call your API or simulate responses in tests.
 
 - [Web][web] provides request macros, body encoders, response validators, and decoders.
 - [WebCore][core] sends requests through `URLSession`. It supports authorization, two-factor
   authentication, and certificate and public key pinning.
-- [WebStub][stub] serves responses from files. You can replay a sequence, simulate latency,
-  or forward selected requests to another client.
+- [WebStub][stub] serves responses from Swift values, files, or closures. You can simulate
+  timeouts, replay a sequence of responses, and check which requests your app made.
 
 ## Installation
 
@@ -19,7 +19,7 @@ tvOS 15, watchOS 8, visionOS 1, and later versions of each platform.
 
 In Xcode, choose **File → Add Package Dependencies…** and enter
 `https://github.com/InstrumentBox/Network`. Select the `main` branch for the APIs described
-here. Add `Web` and `WebCore` to your app target and `WebStub` to targets that use fixtures.
+here. Add `Web` and `WebCore` to your app target and `WebStub` to targets that use stubs.
 
 See the [installation guide][installation] for a complete `Package.swift` example.
 
@@ -58,14 +58,34 @@ print(article.title)
 ```
 
 This sends `GET /v1/articles/42`. Replace the example URL and models with your API's URL
-and JSON fields. You can pass a `StubbedWebClient` to `fetchArticle` in tests.
+and JSON fields.
+
+## Test the Same Request
+
+Pass a `StubbedWebClient` to `fetchArticle` in your test. The request uses its usual JSON
+decoder, and you can check which article the caller requested.
+
+```swift
+import WebStub
+
+let stub = StubbedWebClient()
+let chain = await stub.stubChain(for: ArticleRequest.self)
+await chain.registerResponse(json: ["title": "A guide to Swift"])
+
+let result = try await fetchArticle(id: 42, using: stub)
+let requests = await stub.requests(of: ArticleRequest.self)
+assert(result.title == "A guide to Swift")
+assert(requests.map(\.id) == [42])
+```
 
 ## Guides
 
 - [Send a request and handle errors][first-request]
 - [Use macros for paths, queries, headers, and request bodies][macros]
 - [Authorize requests][auth]
-- [Test with a response file][fixtures]
+- [Test with Swift values and response files][fixtures]
+- [Match requests and inspect call history][matching]
+- [Simulate retries and configure fallback][chains]
 
 [swift]: https://www.swift.org/
 [swift-badge]: https://img.shields.io/badge/Swift-6.3%2B-F48041.svg
@@ -80,3 +100,5 @@ and JSON fields. You can pass a `StubbedWebClient` to `fetchArticle` in tests.
 [macros]: Sources/Web/Web.docc/GettingStarted/MacrosRequestDeclaration.md
 [auth]: Sources/WebCore/WebCore.docc/Request/AuthorizeRequest.md
 [fixtures]: Sources/WebStub/WebStub.docc/GettingStarted/GettingStarted.md
+[matching]: Sources/WebStub/WebStub.docc/GettingStarted/MatchingRequests.md
+[chains]: Sources/WebStub/WebStub.docc/GettingStarted/TakeMoreControl.md

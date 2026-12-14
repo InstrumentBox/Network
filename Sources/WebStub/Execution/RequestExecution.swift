@@ -22,10 +22,48 @@
 //  THE SOFTWARE.
 //
 
+import Foundation
+import Logging
 import Web
 
-protocol RequestExecution: AnyObject, Sendable {
-   func execute<SuccessObject: Sendable>(
-      _ request: some Request<SuccessObject>
-   ) async throws -> SuccessObject
+enum RequestExecution: Sendable {
+   case fallback(any WebClient)
+   case stub(@Sendable (any Request, URLRequest) async throws -> StubResponse)
+
+   func execute<Success: Sendable>(
+      _ request: some Request<Success>,
+      configuration: StubbedWebClient.Configuration
+   ) async throws -> Success {
+      switch self {
+         case let .fallback(client):
+            return try await client.execute(request)
+         case let .stub(handler):
+            let urlRequest = try request.toURLRequest(with: nil)
+            webStubTraceRequest(request, convertedTo: urlRequest)
+            webStubTraceRequestCURL(request, convertedTo: urlRequest)
+
+            if let latency = configuration.latency {
+               let seconds = latency.value(for: request)
+               let nanoseconds = seconds * 1_000_000_000
+               guard nanoseconds >= 0, nanoseconds < Double(UInt64.max) else {
+                  throw StubbedWebClientError.invalidLatency(seconds)
+               }
+
+               try await configuration.sleep(UInt64(nanoseconds))
+            }
+
+            try Task.checkCancellation()
+            let stub = try await handler(request, urlRequest)
+            try Task.checkCancellation()
+            let response = Response(
+               request: urlRequest,
+               statusCode: stub.statusCode,
+               headers: stub.headers,
+               body: stub.body
+            )
+            webStubTraceResponse(response, for: request)
+            let disposition = request.responseValidator.validate(response)
+            return try disposition.processResponse(response, for: request)
+      }
+   }
 }

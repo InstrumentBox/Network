@@ -22,10 +22,12 @@
 //  THE SOFTWARE.
 //
 
-/// An error parsing the status code or headers in a response file.
+import Foundation
+
+/// A problem with the status code or headers in a response file.
 ///
-/// See <doc:GettingStarted> for the expected format.
-public enum ResponseParserError: Error, Equatable {
+/// Inspect ``ResponseFileError/reason`` to find out why parsing failed.
+public enum ResponseParserError: WebStubError, Equatable {
    /// The first line couldn't be read as a UTF-8 string containing an integer.
    case incorrectStatusCodeData
 
@@ -35,6 +37,39 @@ public enum ResponseParserError: Error, Equatable {
    /// A header line contains invalid UTF-8.
    case incorrectHeaderData
 
-   /// The supplied header line has either no colon or more than one.
+   /// The supplied header line is missing a field name or a colon.
    case incorrectHeader(String)
+
+   /// A description of the invalid status line or header.
+   public var errorDescription: String? {
+      switch self {
+         case .statusCodeMissed:
+            "The response file is empty. Add an HTTP status code on the first line."
+         case .incorrectStatusCodeData:
+            "Expected a numeric HTTP status code on the first line."
+         case .incorrectHeaderData:
+            "The header contains invalid UTF-8."
+         case .incorrectHeader:
+            "Expected a header name followed by a colon."
+      }
+   }
+}
+
+/// A parsing error with the location of the invalid line in a response file.
+///
+/// See <doc:GettingStarted> for the file format.
+public struct ResponseFileError: WebStubError, Equatable {
+   /// The URL of the response file.
+   public let url: URL
+
+   /// The line number, starting at one.
+   public let line: Int
+
+   /// The problem the parser found on this line.
+   public let reason: ResponseParserError
+
+   /// A description of the problem that includes the file path and line number.
+   public var errorDescription: String? {
+      "\(reason.localizedDescription) Check line \(line) of \(url.path)."
+   }
 }

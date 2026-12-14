@@ -25,12 +25,12 @@
 import Foundation
 import Web
 
-/// A fixed delay for every response loaded from a file.
+/// A fixed delay for every local response or simulated error.
 public final class ExactLatency: Latency {
    private let value: TimeInterval
 
    // MARK: - Init
-   
+
    /// Creates a fixed delay.
    ///
    /// - Parameters:

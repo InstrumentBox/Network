@@ -1,32 +1,11 @@
-# Test a Request with a Response File
+# Test a Request with a Stubbed Response
 
-Load a response from your test bundle and check the value your app receives.
+Give your request a known response and check the value your app receives.
 
-## Create a Response File
+## Return JSON from a Test
 
-Add a file named `Article.response` to your test target's resources. Save it as UTF-8 with
-Unix line endings (LF).
-
-```text
-200
-Content-Type: application/json
-
-{
-   "title": "A guide to Swift"
-}
-```
-
-Put the numeric status code on the first line. Each optional header goes on a separate line
-and must contain exactly one colon. Leave a blank line before the body, even if you omit the
-headers. For a response without headers or a body, a status code alone is enough.
-
-The parser adds a line feed after each line of the body, including the last one. Keep this in
-mind if your test compares strings or raw bytes.
-
-## Register the File and Run the Test
-
-Add `Web` and `WebStub` to your test target. This Swift Testing example uses a class from the
-Xcode test bundle to locate the resource.
+Add `Web` and `WebStub` to your test target. In this Swift Testing example, the client uses
+the request's JSON decoder to turn a stubbed response into an `Article`.
 
 ```swift
 import Foundation
@@ -34,7 +13,7 @@ import Testing
 import Web
 import WebStub
 
-struct Article: Decodable, Sendable {
+struct Article: Codable, Sendable {
    let title: String
 }
 
@@ -47,9 +26,88 @@ struct ArticleRequest {
    @Path let id: Int
 }
 
+@Test func loadArticle() async throws {
+   let client = StubbedWebClient()
+   let chain = await client.stubChain(for: ArticleRequest.self)
+   await chain.registerResponse(json: Article(title: "A guide to Swift"))
+
+   let article = try await client.execute(ArticleRequest(id: 7))
+   #expect(article.title == "A guide to Swift")
+}
+```
+
+The default chain applies to every `ArticleRequest`, regardless of its `id`. To return
+a different response for a particular ID, see <doc:MatchingRequests>.
+
+## Choose a Response Body
+
+By default, `registerResponse` uses status 200. Choose the body that matches the request's
+converter. For example, use `text: "ready"` for plain text or `json: "ready"` for a JSON
+string with quotation marks.
+
+| Call                                         | Response                             |
+|----------------------------------------------|--------------------------------------|
+| `registerResponse(json: ["count": 3])`       | A JSON object                        |
+| `registerResponse(text: "ready")`            | UTF-8 text                           |
+| `registerResponse(body: Data([0, 255]))`     | The two bytes `0x00` and `0xFF`      |
+| `registerResponse(statusCode: 204)`          | An empty body                        |
+
+The JSON and text overloads set `Content-Type` to `application/json` and `text/plain`,
+respectively. You can override the media type in `headers`. The chain encodes a JSON value
+once when you register it. If encoding fails, the client throws that error when the entry
+runs. To catch an encoding error during setup, create a response with
+`let response = try StubResponse(json: value)` and call `await chain.registerResponse(response)`.
+
+Use a 404 with a JSON error body to test how the client validates the status and decodes
+an API error.
+
+```swift
+@Test func missingArticle() async throws {
+   let client = StubbedWebClient()
+   let chain = await client.stubChain(for: ArticleRequest.self)
+   await chain.registerResponse(
+      statusCode: 404,
+      headers: ["X-Request-ID": "test-42"],
+      json: ["message": "Article not found"]
+   )
+
+   await #expect(throws: APIError.self) {
+      _ = try await client.execute(ArticleRequest(id: 42))
+   }
+}
+```
+
+For a transport error such as a timeout, use `registerError(_:usageCount:)`.
+See <doc:TakeMoreControl> for a retry example.
+
+## Load a Response from a File
+
+For a large body or a response shared across tests, add `Article.response` to your test
+target's resources.
+
+```text
+200
+Content-Type: application/json
+Location: https://api.example.com/articles/7
+
+{
+   "title": "A guide to Swift"
+}
+```
+
+Put the numeric status code on the first line and each header on its own line. Use UTF-8
+and either LF or CRLF line endings for this part of the file. The first colon separates
+the header name from its value, so a value can contain a URL. If a field appears more
+than once, the last value wins. Header names are case-insensitive.
+
+Leave a blank line before the body, even if there are no headers. Everything after that
+line becomes the body, byte for byte, including any trailing newline. For an empty response,
+a status code alone is enough.
+
+```swift
 private final class TestBundleToken { }
 
-@Test func loadArticle() async throws {
+@Test func loadArticleFromFile() async throws {
    let bundle = Bundle(for: TestBundleToken.self)
    let file = try #require(bundle.url(forResource: "Article", withExtension: "response"))
    let client = StubbedWebClient()
@@ -64,12 +122,9 @@ private final class TestBundleToken { }
 In a Swift package, declare the file in the test target's `resources` array and use
 `Bundle.module` in place of `Bundle(for: TestBundleToken.self)`.
 
-The client selects a chain by request type. An `ArticleRequest` with a different `id` uses
-the same chain. For a file entry, the client builds the request with a `nil` base URL and
-processes the response using the request's validator and converters. For example, if the file
-contains a `404` status code and the body `{"message": "Article not found"}`, `execute(_:)`
-throws `APIError`.
+Each entry caches the parsed status, headers, and body after the first successful read.
+The client pairs them with the current request on every call. To reload a file after
+editing it, reset the chain and register the file again.
 
-The client caches the first response it parses for each entry, including the original
-`URLRequest`. To load an edited file or capture a different request, reset the chain and
-register the file again. See <doc:TakeMoreControl>.
+If the status line or a header is malformed, ``ResponseFileError`` identifies the file URL,
+line number, and underlying ``ResponseParserError``.

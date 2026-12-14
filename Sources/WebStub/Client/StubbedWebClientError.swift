@@ -24,13 +24,32 @@
 
 import Foundation
 
-/// An error that occurs when no stub is available and automatic fallback can't handle a request.
+/// An error reported by the stub client, a chain, or a response file.
 ///
-/// Each case carries the name of the request type.
-public enum StubbedWebClientError: Error, Equatable {
-   /// No chain exists for this request type.
+/// Catch this protocol to distinguish stub setup and playback errors from errors that
+/// a request's validator, converters, or a registered handler might throw.
+public protocol WebStubError: LocalizedError { }
+
+/// A failure to find or run a stub for a request.
+public enum StubbedWebClientError: WebStubError, Equatable {
+   /// No chain matched the named request type and its parameters.
    case cannotFindResponseChain(String)
 
-   /// The chain exists but has no entries.
+   /// The selected chain for the named request type has no entries.
    case cannotFindRequestExecution(String)
+
+   /// The latency in seconds is negative, nonfinite, or too large to represent in nanoseconds.
+   case invalidLatency(TimeInterval)
+
+   /// A description of the failed lookup or delay.
+   public var errorDescription: String? {
+      switch self {
+         case .cannotFindResponseChain(let type):
+            "No stub chain matches the request of type \(type)."
+         case .cannotFindRequestExecution(let type):
+            "The stub chain for \(type) has no entries."
+         case .invalidLatency(let seconds):
+            "The simulated delay of \(seconds) seconds is invalid."
+      }
+   }
 }

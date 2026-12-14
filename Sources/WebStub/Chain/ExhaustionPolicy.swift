@@ -1,7 +1,7 @@
 //
-//  FallbackRequestExecution.swift
+//  ExhaustionPolicy.swift
 //
-//  Copyright © 2024 Aleksei Zaikin.
+//  Copyright © 2026 Aleksei Zaikin.
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -22,23 +22,17 @@
 //  THE SOFTWARE.
 //
 
-import Foundation
-import Web
+/// What a chain does on the next call after it uses its final entry.
+public enum ExhaustionPolicy: Sendable, Equatable {
+   /// Keep using the last entry until another one is appended. This is the default.
+   case repeatLast
 
-final class FallbackRequestExecution: RequestExecution {
-   private let webClient: any WebClient
+   /// Start over with the first entry and honor each entry's original usage count.
+   case restart
 
-   // MARK: - Init
+   /// Forward subsequent requests to the configured fallback client.
+   case fallback
 
-   init(webClient: any WebClient) {
-      self.webClient = webClient
-   }
-
-   // MARK: - ResponseRecord
-
-   func execute<SuccessObject: Sendable>(
-      _ request: some Request<SuccessObject>
-   ) async throws -> SuccessObject {
-      return try await webClient.execute(request)
-   }
+   /// Reject subsequent requests with ``StubChainError/exhausted``.
+   case throwError
 }

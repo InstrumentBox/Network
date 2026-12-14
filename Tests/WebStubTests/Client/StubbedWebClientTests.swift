@@ -33,7 +33,7 @@ struct StubbedWebClientTests {
 
    // MARK: - Tests
 
-   @Test("Registers stubbed response and returns result")
+   @Test("Decodes a registered response file")
    func registerStubAndReturnObject() async throws {
       let chain = await client.stubChain(for: TestObjectRequest.self)
       try await chain.registerResponse(at: #require(Responses.testObject))
@@ -42,7 +42,7 @@ struct StubbedWebClientTests {
       #expect(object == .some)
    }
 
-   @Test("Registers stubbed response in the same chain and return result")
+   @Test("Looking up the same request type appends entries to one chain")
    func registerInTheSameChainAndReturnObject() async throws {
       try await client
          .stubChain(for: TestObjectRequest.self)
@@ -59,39 +59,54 @@ struct StubbedWebClientTests {
       }
    }
 
-   @Test("Uses fallback web client")
-   func test_stubbedWebClient_usesFallbackWebClient() async throws {
-      let client = makeStubbedWebClientWithFallbackWebClient(fallbackWhenNoResponses: false)
-      try await client.stubChain(for: TestObjectRequest.self).registerFallbackResponse()
-      let object = try await client.execute(TestObjectRequest())
-      #expect(object == .some)
-   }
+   @Test("An explicit fallback can sit between two files when automatic fallback is off")
+   func explicitFallback() async throws {
+      let client = makeClientWithFallback(automatic: false)
+      let chain = await client.stubChain(for: TestObjectRequest.self)
+      let errorFile = try #require(Responses.apiError)
+      await chain.registerResponse(at: errorFile)
+      try await chain.registerFallbackResponse(usageCount: 2)
+      await chain.registerResponse(at: errorFile)
 
-   @Test("Throws error if couldn't find chain")
-   func chainNotFound() async throws {
-      await #expect(throws: StubbedWebClientError.cannotFindResponseChain("\(TestObjectRequest.self)")) {
+      await #expect(throws: APIError.testObjectNotFound) {
+         _ = try await client.execute(TestObjectRequest())
+      }
+      for _ in 0..<2 {
+         let object = try await client.execute(TestObjectRequest())
+         #expect(object == .some)
+      }
+      await #expect(throws: APIError.testObjectNotFound) {
          _ = try await client.execute(TestObjectRequest())
       }
    }
 
-   @Test("Throws error if response not registered")
+   @Test("Reports a missing chain")
+   func chainNotFound() async throws {
+      let error = StubbedWebClientError.cannotFindResponseChain("\(TestObjectRequest.self)")
+      await #expect(throws: error) {
+         _ = try await client.execute(TestObjectRequest())
+      }
+   }
+
+   @Test("Distinguishes an empty chain from a missing one")
    func responseNotRegistered() async throws {
       _ = await client.stubChain(for: TestObjectRequest.self)
-      await #expect(throws: StubbedWebClientError.cannotFindRequestExecution("\(TestObjectRequest.self)")) {
+      let error = StubbedWebClientError.cannotFindRequestExecution("\(TestObjectRequest.self)")
+      await #expect(throws: error) {
          _ = try await client.execute(TestObjectRequest())
       }
    }
 
-   @Test("Uses fallback web client if couldn't find chain")
+   @Test("Forwards requests without a chain when automatic fallback is on")
    func fallbackWhenNoChain() async throws {
-      let client = makeStubbedWebClientWithFallbackWebClient(fallbackWhenNoResponses: true)
+      let client = makeClientWithFallback(automatic: true)
       let object = try await client.execute(TestObjectRequest())
       #expect(object == .some)
    }
 
-   @Test("Uses fallback web client if response no registered")
+   @Test("Forwards requests with an empty chain when automatic fallback is on")
    func fallbackWhenNoResponse() async throws {
-      let client = makeStubbedWebClientWithFallbackWebClient(fallbackWhenNoResponses: true)
+      let client = makeClientWithFallback(automatic: true)
       _ = await client.stubChain(for: TestObjectRequest.self)
       let object = try await client.execute(TestObjectRequest())
       #expect(object == .some)
@@ -100,12 +115,11 @@ struct StubbedWebClientTests {
 
 // MARK: -
 
-private func makeStubbedWebClientWithFallbackWebClient(fallbackWhenNoResponses: Bool) -> StubbedWebClient {
-   let fallbackWebClientConfiguration: URLSessionWebClient.Configuration = .ephemeral
-   fallbackWebClientConfiguration.sessionConfiguration.protocolClasses = [TestObjectWebTestsURLProtocol.self]
-   let fallbackWebClient = URLSessionWebClient(configuration: fallbackWebClientConfiguration)
-   let configuration = StubbedWebClient.Configuration()
-   configuration.fallbackWebClient = fallbackWebClient
-   configuration.fallbackRequestsIfNoResponsesRegistered = fallbackWhenNoResponses
+private func makeClientWithFallback(automatic: Bool) -> StubbedWebClient {
+   let session: URLSessionWebClient.Configuration = .ephemeral
+   session.sessionConfiguration.protocolClasses = [TestObjectWebTestsURLProtocol.self]
+   var configuration = StubbedWebClient.Configuration()
+   configuration.fallbackWebClient = URLSessionWebClient(configuration: session)
+   configuration.fallbackRequestsIfNoResponsesRegistered = automatic
    return StubbedWebClient(configuration: configuration)
 }

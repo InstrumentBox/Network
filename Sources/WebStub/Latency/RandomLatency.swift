@@ -25,12 +25,12 @@
 import Foundation
 import Web
 
-/// A delay chosen at random each time the client uses a file response.
+/// A delay chosen at random each time the client runs a local stub.
 public final class RandomLatency: Latency {
    private let range: ClosedRange<TimeInterval>
 
    // MARK: - Init
-   
+
    /// Creates a policy that samples delays from a closed range.
    ///
    /// - Parameters:
@@ -47,6 +47,11 @@ public final class RandomLatency: Latency {
    ///   - request: The request being executed.
    /// - Returns: A random number of seconds in the configured range.
    public func value(for request: some Request) -> TimeInterval {
-      .random(in: range)
+      // Let the client report an invalid range before asking Swift to sample it.
+      guard range.lowerBound >= 0 else { return range.lowerBound }
+      guard range.upperBound * 1_000_000_000 < Double(UInt64.max) else {
+         return range.upperBound
+      }
+      return .random(in: range)
    }
 }
