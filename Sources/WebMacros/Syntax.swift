@@ -94,6 +94,18 @@ extension TypeSyntax {
       swiftType?.name == "String"
    }
 
+   var isSwiftNumber: Bool {
+      guard let type = swiftType, type.arguments == nil else { return false }
+      switch type.name {
+         case "Int", "Int8", "Int16", "Int32", "Int64", "Int128",
+            "UInt", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
+            "Float", "Float16", "Float32", "Float64", "Double":
+            return true
+         default:
+            return false
+      }
+   }
+
    /// Match the standard spellings without treating an unrelated type as Swift::String.
    private var swiftType: (name: String, arguments: GenericArgumentListSyntax?)? {
       if let type = self.as(IdentifierTypeSyntax.self) {

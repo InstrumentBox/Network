@@ -97,6 +97,8 @@ custom HTTP method or URL, you can build the `URLRequest` yourself.
 - ``JSONDecoderResponseConverter``
 - ``JSONSerializationResponseConverter``
 - ``JSONSerializationResponseConverterError``
+- ``NumberResponseConverter``
+- ``NumberResponseConverterError``
 - ``PropertyListDecoderResponseConverter``
 - ``StringResponseConverter``
 - ``StringResponseConverterError``

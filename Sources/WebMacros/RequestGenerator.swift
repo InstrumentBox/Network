@@ -140,6 +140,7 @@ struct RequestGenerator {
 
    private func responseConverter(for type: TypeSyntax) -> ExprSyntax {
       if type.isString { return "Web::StringResponseConverter()" }
+      if type.isSwiftNumber { return "Web::NumberResponseConverter()" }
       if type.as(TupleTypeSyntax.self)?.elements.isEmpty == true {
          return "Web::EmptyResponseConverter()"
       }
@@ -155,6 +156,9 @@ struct RequestGenerator {
          case (nil, "Data"), ("Foundation", "Data"): return "Web::DataResponseConverter()"
          case (nil, "Void"), ("Swift", "Void"): return "Web::EmptyResponseConverter()"
          case (nil, "UIImage"), ("UIKit", "UIImage"): return "Web::ImageResponseConverter()"
+         case (nil, "CGFloat"), ("Foundation", "CGFloat"),
+            ("CoreFoundation", "CGFloat"), ("CoreGraphics", "CGFloat"):
+            return "Web::NumberResponseConverter()"
          default: return "Web::JSONDecoderResponseConverter()"
       }
    }

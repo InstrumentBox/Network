@@ -54,6 +54,13 @@ struct RequestMacroTests {
       ("Swift::String", "StringResponseConverter"),
       ("UIImage", "ImageResponseConverter"),
       ("UIKit::UIImage", "ImageResponseConverter"),
+      ("Bool", "JSONDecoderResponseConverter"),
+      ("Int?", "JSONDecoderResponseConverter"),
+      ("[Double]", "JSONDecoderResponseConverter"),
+      ("API.Int", "JSONDecoderResponseConverter"),
+      ("Decimal", "JSONDecoderResponseConverter"),
+      ("Foundation::Decimal", "JSONDecoderResponseConverter"),
+      ("Model::CGFloat", "JSONDecoderResponseConverter"),
       ("[Item]", "JSONDecoderResponseConverter"),
       ("[String: Item]", "JSONDecoderResponseConverter"),
       ("API.Data", "JSONDecoderResponseConverter"),
@@ -62,6 +69,17 @@ struct RequestMacroTests {
    ])
    func responseType(type: String, converter: String) {
       checkRequest(success: type, converter: converter)
+   }
+
+   @Test("Chooses the number converter for scalar numeric types", arguments: [
+      "Int", "Int8", "Int16", "Int32", "Int64", "Int128",
+      "UInt", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
+      "Float", "Float16", "Float32", "Float64", "Double", "Swift::Int", "Swift::Double",
+      "CGFloat", "Foundation::CGFloat",
+      "CoreFoundation::CGFloat", "CoreGraphics::CGFloat"
+   ])
+   func numericResponse(type: String) {
+      checkRequest(success: type, converter: "NumberResponseConverter")
    }
 
    @Test("Uses a valid access level for protocol witnesses", arguments: [

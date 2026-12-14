@@ -41,8 +41,14 @@ Response type                                              | Generated converter
 `Foundation::Data`                                         | `DataResponseConverter`
 `Void` or `()`                                             | `EmptyResponseConverter`
 `String`                                                   | `StringResponseConverter`
+An integer, `Float16`, `Float`, `Double`, or `CGFloat`     | `NumberResponseConverter`
 `UIImage` on platforms with UIKit                          | `ImageResponseConverter`
 Other `Decodable` types, including arrays and dictionaries | `JSONDecoderResponseConverter`
+
+Numeric types in the table expect one binary value in the platform's native byte order.
+If the server sends a JSON number, supply a `JSONDecoderResponseConverter` explicitly.
+`Decimal`, `Int?`, and collections such as `[Double]` still use the JSON decoder.
+See <doc:ConvertResponse> for examples.
 
 To override either converter, declare `successObjectResponseConverter` or
 `errorObjectResponseConverter` inside the request type. The macro can't see properties in

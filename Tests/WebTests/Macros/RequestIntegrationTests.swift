@@ -214,6 +214,21 @@ struct RequestIntegrationTests {
       #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/octet-stream")
    }
 
+   @Test("Reads a binary number in native byte order and respects an explicit JSON converter")
+   func numberResponse() throws {
+      let count = ArticleCount()
+      let response = Response(
+         request: try count.toURLRequest(with: baseURL),
+         statusCode: 200,
+         headers: [:],
+         body: Data([0x31, 0x32])
+      )
+      let binary = try count.successObjectResponseConverter.convert(response)
+      let json = try JSONArticleCount().successObjectResponseConverter.convert(response)
+      #expect(binary == UInt16(littleEndian: 0x3231))
+      #expect(json == 12)
+   }
+
    @Test("Decodes optional JSON responses", arguments: [
       ("null", nil),
       (#""title""#, "title")
@@ -361,6 +376,16 @@ private let body = DataBodyConverter(contentType: "application/octet-stream")
 @POST<Void, RequestError>("binary")
 private struct OptionalBinaryUpload {
    @Body(body) let bytes: Data?
+}
+
+@GET<Swift::UInt16, RequestError>("articles/count")
+private struct ArticleCount { }
+
+@GET<UInt16, RequestError>("articles/count")
+private struct JSONArticleCount {
+   var successObjectResponseConverter: any ResponseConverter<UInt16> {
+      JSONDecoderResponseConverter()
+   }
 }
 
 @GET<String?, RequestError>("title")
