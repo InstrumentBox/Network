@@ -83,6 +83,40 @@ struct URLEncoderTests {
       #expect(value == "dict%5Bvalue%5D=42")
    }
 
+   @Test("Omits nil values and preserves empty strings and literal text")
+   func optionalStrings() throws {
+      let query: [String: String?] = ["q": nil, "sort": "red fox", "empty": "", "text": "nil"]
+      let value = try encoder.encode(query)
+      #expect(value == "empty=&sort=red%20fox&text=nil")
+   }
+
+   @Test("Produces no query when every value is missing")
+   func allValuesMissing() throws {
+      #expect(try encoder.encode(["page": nil]) == "")
+      let tags: [String?] = [nil, nil]
+      #expect(try encoder.encode(["tags": tags, "filter": ["limit": Int?.none]]) == "")
+   }
+
+   @Test("Unwraps nested optionals stored in a Sendable dictionary")
+   func nestedOptionals() throws {
+      let absent: Int?? = .some(nil)
+      let present: Int?? = .some(42)
+      let query: [String: any Sendable] = ["absent": absent, "present": present]
+      #expect(try encoder.encode(query) == "present=42")
+   }
+
+   @Test("Applies array and Boolean strategies after unwrapping optional values")
+   func optionalCollections() throws {
+      let encoder = URLEncoder(
+         arrayKeyEncoding: URLEncoder.NoBracketsArrayKeyEncoding(),
+         boolEncoding: URLEncoder.NumericBoolEncoding()
+      )
+      let flags: [Bool?]? = [true, nil, false]
+      let filter: [String: [Bool?]?] = ["flags": flags, "extra": nil]
+      let value = try encoder.encode(["filter": filter])
+      #expect(value == "filter%5Bflags%5D=1&filter%5Bflags%5D=0")
+   }
+
    @Test("Encodes in the same order")
    func encodeTwoTimes() throws {
       let firstValue = try encoder.encode(["foo": "bar", "baz": 42])

@@ -60,7 +60,8 @@ extension URL {
    /// Resolves a path and appends percent-encoded query items.
    ///
    /// Existing query items stay in place. The initializer appends the new items even when a
-   /// name already occurs in the path. For examples, see <doc:CreateURLRequest>.
+   /// name already occurs in the path. If all values are `nil` or empty collections, the
+   /// original query stays unchanged. For examples, see <doc:CreateURLRequest>.
    ///
    /// - Parameters:
    ///   - path: A relative path or an absolute URL string, optionally including a query.
@@ -72,20 +73,19 @@ extension URL {
    public init(
       path: String,
       baseURL: URL?,
-      query: [String: any Sendable],
+      query: [String: (any Sendable)?],
       encoder: URLEncoder = URLEncoder()
    ) throws {
       let isPathCompleteURL = path.range(of: "://") != nil
 
       var comps = URLComponents(string: path)
-      if !query.isEmpty {
-         if var existingQuery = comps?.percentEncodedQuery {
+      let encodedQuery = try encoder.encode(query)
+      if !encodedQuery.isEmpty {
+         var existingQuery = comps?.percentEncodedQuery ?? ""
+         if !existingQuery.isEmpty, !existingQuery.hasSuffix("&") {
             existingQuery += "&"
-            existingQuery += try encoder.encode(query)
-            comps?.percentEncodedQuery = existingQuery
-         } else {
-            comps?.percentEncodedQuery = try encoder.encode(query)
          }
+         comps?.percentEncodedQuery = existingQuery + encodedQuery
       }
       let completeURL = isPathCompleteURL ? comps?.url : comps?.url(relativeTo: baseURL)
 

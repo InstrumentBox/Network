@@ -50,9 +50,10 @@ struct URLConstructionTests {
 
    @Test("Constructed with query")
    func makeWithQuery() throws {
-      let expectedURL = URL(string: "https://api.service.com/v1/test/endpoint?params%5Bkey%5D=value")
-      let url = try URL(path: "test/endpoint", baseURL: baseURL, query: ["params": ["key": "value"]])
-      #expect(url.absoluteString == expectedURL?.absoluteString)
+      let expected = "https://api.service.com/v1/test/endpoint?params%5Bkey%5D=value"
+      let query = ["params": ["key": "value"]]
+      let url = try URL(path: "test/endpoint", baseURL: baseURL, query: query)
+      #expect(url.absoluteString == expected)
    }
 
    @Test("Constructed with empty query")
@@ -62,28 +63,53 @@ struct URLConstructionTests {
       #expect(url.absoluteString == expectedURL?.absoluteString)
    }
 
+   @Test("Leaves the path unchanged when no query items remain", arguments: [
+      "articles", "articles#top", "articles?sort=date#top"
+   ])
+   func noEncodedItems(path: String) throws {
+      let query: [String: Int?] = ["page": nil]
+      let omitted = try URL(path: path, baseURL: baseURL, query: query)
+      let empty = try URL(path: path, baseURL: baseURL, query: ["tags": [String]()])
+      let expected = try URL(path: path, baseURL: baseURL)
+      #expect(omitted.absoluteString == expected.absoluteString)
+      #expect(empty.absoluteString == expected.absoluteString)
+   }
+
+   @Test("Appends only the supplied values before the fragment", arguments: [
+      ("articles?#top", "articles?page=2#top"),
+      ("articles?sort=date#top", "articles?sort=date&page=2#top"),
+      ("articles?sort=date&#top", "articles?sort=date&page=2#top")
+   ])
+   func appendOptionalItems(path: String, expected: String) throws {
+      let page: Int? = 2
+      let url = try URL(path: path, baseURL: nil, query: ["page": page, "limit": nil])
+      #expect(url.absoluteString == expected)
+   }
+
    @Test("Constructed with query in path")
    func makeWithQueryInPath() throws {
-      let expectedURL = URL(string: "https://api.service.com/v1/test/endpoint?params%5Bkey%5D=value")
+      let expected = "https://api.service.com/v1/test/endpoint?params%5Bkey%5D=value"
       let url = try URL(path: "test/endpoint?params[key]=value", baseURL: baseURL)
-      #expect(url.absoluteString == expectedURL?.absoluteString)
+      #expect(url.absoluteString == expected)
    }
 
    @Test("Constructed by merging query in path and query dictionary")
    func makeByMergingQuery() throws {
-      let expectedURL = URL(string: "https://api.service.com/v1/test/endpoint?params%5Bkey%5D=value&params%5Bother_key%5D=other_value")
+      let expected = "https://api.service.com/v1/test/endpoint?"
+         + "params%5Bkey%5D=value&params%5Bother_key%5D=other_value"
       let url = try URL(
          path: "test/endpoint?params[key]=value",
          baseURL: baseURL,
          query: ["params": ["other_key": "other_value"]]
       )
-      #expect(url.absoluteString == expectedURL?.absoluteString)
+      #expect(url.absoluteString == expected)
    }
 
    @Test("Throws construction error")
    func throwConstructionError() throws {
-      #expect(throws: URLConstructionError.cannotConstructURL(path: "https:// test endpoint", baseURL: baseURL)) {
-         try URL(path: "https:// test endpoint", baseURL: baseURL)
+      let path = "https:// test endpoint"
+      #expect(throws: URLConstructionError.cannotConstructURL(path: path, baseURL: baseURL)) {
+         try URL(path: path, baseURL: baseURL)
       }
    }
 }

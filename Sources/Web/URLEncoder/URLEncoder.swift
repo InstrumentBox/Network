@@ -107,35 +107,32 @@ public final class URLEncoder: Sendable {
    ///
    /// The encoder sorts top-level keys, repeats the key for each array element, and uses
    /// brackets for nested dictionary keys. For example, `["user": ["id": 7]]` produces
-   /// `user%5Bid%5D=7`.
+   /// `user%5Bid%5D=7`. It skips `nil` values at any depth and keeps empty strings as `key=`.
    ///
    /// - Parameters:
    ///   - dict: The unescaped parameter names and values.
    /// - Returns: Percent-encoded name and value pairs joined by `&`.
    /// - Throws:  ``URLEncoderError`` if a name or value can't be percent-encoded.
-   public func encode(_ dict: [String: any Sendable]) throws -> String {
-      let keys = dict.keys.sorted()
+   public func encode(_ dict: [String: (any Sendable)?]) throws -> String {
       var encoded: [String] = []
-      for key in keys {
-         if let value = dict[key] {
-            try encoded.append(contentsOf: encode(key: key, value: value))
-         }
+      for (key, value) in dict.sorted(by: { $0.key < $1.key }) {
+         try encode(key: key, value: value, into: &encoded)
       }
-
       return encoded.joined(separator: "&")
    }
 
-   private func encode(key: String, value: any Sendable) throws -> [String] {
-      var components: [String] = []
-
+   private func encode(key: String, value: Any?, into components: inout [String]) throws {
+      guard let value else { return }
       switch value {
-         case let parameters as [String: any Sendable]:
+         case let optional as any OptionalParameter:
+            try encode(key: key, value: optional.wrappedValue, into: &components)
+         case let parameters as [String: Any]:
             for (nestedKey, value) in parameters {
-               components += try encode(key: "\(key)[\(nestedKey)]", value: value)
+               try encode(key: "\(key)[\(nestedKey)]", value: value, into: &components)
             }
-         case let values as [any Sendable]:
+         case let values as [Any]:
             for value in values {
-               components += try encode(key: arrayKeyEncoding.encode(key), value: value)
+               try encode(key: arrayKeyEncoding.encode(key), value: value, into: &components)
             }
          case let value as NSNumber where CFGetTypeID(value) == CFBooleanGetTypeID():
             let encoded = "\(try encode(key))=\(boolEncoding.encode(value.boolValue))"
@@ -147,8 +144,6 @@ public final class URLEncoder: Sendable {
             let encoded = "\(try encode(key))=\(try encode("\(value)"))"
             components.append(encoded)
       }
-
-      return components
    }
 
    private func encode(_ string: String) throws -> String {
@@ -160,4 +155,13 @@ public final class URLEncoder: Sendable {
 
       return encoded
    }
+}
+
+// An optional stored in a heterogeneous collection can still be boxed inside Any.
+private protocol OptionalParameter {
+   var wrappedValue: Any? { get }
+}
+
+extension Optional: OptionalParameter {
+   fileprivate var wrappedValue: Any? { self }
 }

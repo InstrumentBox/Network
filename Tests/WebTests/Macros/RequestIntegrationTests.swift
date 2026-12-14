@@ -53,6 +53,15 @@ struct RequestIntegrationTests {
       #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
    }
 
+   @Test("Omits nil values inside query dictionaries and form arrays")
+   func encodeOptionalFields() throws {
+      let tags: [String?] = ["swift", nil, "red fox"]
+      let search = SearchForm(filter: ["min": 2, "max": nil], fields: ["tag": tags])
+      let request = try search.toURLRequest(with: baseURL)
+      #expect(request.url?.absoluteString == "https://service.com/v1/search?filter%5Bmin%5D=2")
+      #expect(request.httpBody == Data("tag%5B%5D=swift&tag%5B%5D=red%20fox".utf8))
+   }
+
    @Test("Reads fields even when their names match generated locals or arguments")
    func resolvePropertyNames() throws {
       let search = Search(path: "docs", query: "swift", baseURL: "origin")
@@ -251,6 +260,12 @@ private struct Search {
    @Query let path: String
    @Query let query: String
    @Header("X-Origin") let baseURL: String
+}
+
+@POST<Void, RequestError>("search")
+private struct SearchForm {
+   @Query let filter: [String: Int?]
+   @Body(URLEncoderBodyConverter()) let fields: [String: any Sendable]
 }
 
 @GET<String, RequestError>("articles/:slug?key=:slug#part")

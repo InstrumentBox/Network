@@ -51,6 +51,9 @@ Use the same converters when you declare a request with `@Body` or build a `URLR
 On platforms with UIKit, use `JPEGImageBodyConverter` or `PNGImageBodyConverter` to encode a
 `UIImage`. To upload a file alongside other fields, see <doc:Multipart>.
 
+``URLEncoderBodyConverter`` follows the same rules as URL queries. It skips `nil` fields and
+keeps empty strings. If every field is omitted, the encoded body is empty.
+
 ## Write a Custom Converter
 
 If an endpoint expects one JSON record per line, encode each record separately and append a

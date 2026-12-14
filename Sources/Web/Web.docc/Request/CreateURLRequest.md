@@ -51,6 +51,22 @@ let searchURL = try URL(
 )
 ```
 
+You can pass optional values directly. The encoder skips `nil` values, including those in
+arrays and nested dictionaries. An empty string still produces a query item with an empty value.
+
+```swift
+let page: Int? = 2
+let tags: [String?] = ["swift", nil, "ios"]
+let articlesURL = try URL(
+   path: "articles",
+   baseURL: baseURL,
+   query: ["page": page, "tag": tags, "q": nil, "cursor": ""]
+)
+```
+
+This produces `cursor=&page=2&tag%5B%5D=swift&tag%5B%5D=ios`. If there are no items left to
+append, the URL keeps its original query and fragment.
+
 By default, ``URLEncoder`` adds `[]` to array keys and writes Boolean values as `true` and
 `false`. If the server expects repeated keys and numeric flags, configure an encoder for
 that request.

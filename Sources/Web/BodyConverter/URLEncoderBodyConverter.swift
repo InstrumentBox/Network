@@ -29,6 +29,9 @@ import Foundation
 /// The converter uses ``URLEncoder`` to format the fields and ``StringBodyConverter`` to
 /// turn the resulting string into bytes.
 public struct URLEncoderBodyConverter: BodyConverter {
+   /// The form fields accepted when using this converter with a request.
+   public typealias Body = [String: any Sendable]
+
    private let encoder: URLEncoder
    private let encoding: String.Encoding
    private let allowLossyConversion: Bool
@@ -65,7 +68,17 @@ public struct URLEncoderBodyConverter: BodyConverter {
    ///   - body: The field names and values to send.
    /// - Returns: The URL-encoded form data.
    /// - Throws:  An error if the URL encoder or string converter fails.
-   public func convert(_ body: [String: any Sendable]) throws -> Data {
+   public func convert(_ body: Body) throws -> Data {
+      try convert(body as [String: (any Sendable)?])
+   }
+
+   /// Encodes form fields, omitting `nil` values and preserving empty strings.
+   ///
+   /// - Parameters:
+   ///   - body: The field names and optional values to send.
+   /// - Returns: The URL-encoded form data.
+   /// - Throws:  An error if the URL encoder or string converter fails.
+   public func convert(_ body: [String: (any Sendable)?]) throws -> Data {
       let encoded = try encoder.encode(body)
       let converter = StringBodyConverter(
          encoding: encoding,
